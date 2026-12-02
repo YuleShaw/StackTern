@@ -568,3 +568,6 @@
 "无法读取此版本保存的账号列表。请使用最新版本打开，原始记录已保留。" = "Couldn’t read the saved account list. Open it with the latest version. The original records have been kept.";
 "账号列表已在其他窗口或版本中更新。请退出并重新打开 StackTern 后再保存。" = "The account list changed in another window or version. Restart StackTern before saving.";
 "PR #{0} 已离开此仓库的开放列表。" = "PR #{0} is no longer in this repository’s open pull requests.";
+
+"收起侧栏" = "Hide sidebar";
+"展开侧栏" = "Show sidebar";

@@ -218,10 +218,13 @@ final class StackTernApp: NSObject, NSApplicationDelegate, NSWindowDelegate, UNU
         if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         if workspace == nil {
             let view = NSHostingController(rootView: Workspace(desk: desk).localizedAppRoot())
+            view.safeAreaRegions = []
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 910, height: 610),
-                                  styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
             window.title = "StackTern"
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
             window.delegate = self
             window.contentViewController = view
             window.setContentSize(NSSize(width: 910, height: 610))

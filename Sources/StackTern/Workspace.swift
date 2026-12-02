@@ -62,6 +62,7 @@ enum AppAppearance: String, CaseIterable {
 
 struct Workspace: View {
     @ObservedObject var desk: Desk
+    @State private var sidebarVisible = true
     @AppStorage(AppAppearance.preferenceKey) private var appearance = AppAppearance.system
 
     private var selection: Binding<SectionTab?> {
@@ -69,48 +70,14 @@ struct Workspace: View {
     }
 
     var body: some View {
-        NavigationSplitView {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 7) {
-                    DeskMark()
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("StackTern").font(.headline)
-                        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                            Text(L10n.text("版本 \(version)")).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .padding(.horizontal, 12).padding(.vertical, 9)
-                List(selection: selection) {
-                    navigationItem(.home)
-                    navigationItem(.services)
-                    navigationItem(.activity)
-                    Section("Cloudflare") {
-                        navigationItem(.workers)
-                        navigationItem(.domains)
-                    }
-                }
-                .listStyle(.sidebar)
-                .accessibilityLabel(L10n.text("管理窗口导航"))
-                Divider()
-                AppLanguagePicker().padding(.horizontal, 12).padding(.top, 5)
-                HStack(spacing: 5) {
-                    Image(systemName: "circle.lefthalf.filled").accessibilityHidden(true)
-                    Picker(L10n.text("外观"), selection: $appearance) {
-                        ForEach(AppAppearance.allCases, id: \.self) { mode in
-                            Text(mode.title).tag(mode)
-                        }
-                    }
-                    .labelsHidden().pickerStyle(.menu).controlSize(.small)
-                    .accessibilityLabel(L10n.text("外观")).help(L10n.text("外观"))
-                    .onChange(of: appearance) { _, mode in mode.apply() }
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
+        HSplitView {
+            if sidebarVisible {
+                sidebar.frame(minWidth: 180, idealWidth: 180, maxWidth: 200)
+                    .ignoresSafeArea(.container, edges: .top)
             }
-            .navigationSplitViewColumnWidth(min: 148, ideal: 172, max: 200)
-        } detail: {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
+                    if !sidebarVisible { sidebarButton }
                     Text(desk.section == .home ? L10n.text("工作台") : L10n.label(desk.section.rawValue)).font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 8)
@@ -119,14 +86,72 @@ struct Workspace: View {
                             .frame(maxWidth: 200).controlSize(.regular)
                     }
                 }
-                .padding(.horizontal, 20).frame(height: 56)
+                .padding(.leading, sidebarVisible ? 20 : 86).padding(.trailing, 20).frame(height: 52)
                 .background(.bar)
                 Divider()
                 content.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .ignoresSafeArea(.container, edges: .top)
         }
-        .navigationSplitViewStyle(.balanced)
+        .ignoresSafeArea(.container, edges: .top)
         .sheet(item: $desk.pullRoute) { route in GitHubPullSheet(services: desk.services, route: route) }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 7) {
+                DeskMark()
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("StackTern").font(.headline)
+                    if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                        Text(L10n.text("版本 \(version)")).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 2)
+                sidebarButton
+            }
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            List(selection: selection) {
+                navigationItem(.home)
+                navigationItem(.services)
+                navigationItem(.activity)
+                Section("Cloudflare") {
+                    navigationItem(.workers)
+                    navigationItem(.domains)
+                }
+            }
+            .listStyle(.sidebar)
+            .accessibilityLabel(L10n.text("管理窗口导航"))
+            Divider()
+            AppLanguagePicker().padding(.horizontal, 12).padding(.top, 5)
+            HStack(spacing: 5) {
+                Image(systemName: "circle.lefthalf.filled").accessibilityHidden(true)
+                Picker(L10n.text("外观"), selection: $appearance) {
+                    ForEach(AppAppearance.allCases, id: \.self) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                }
+                .labelsHidden().pickerStyle(.menu).controlSize(.small)
+                .accessibilityLabel(L10n.text("外观")).help(L10n.text("外观"))
+                .onChange(of: appearance) { _, mode in mode.apply() }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+        }
+        .padding(.top, 26)
+        .background(.bar)
+    }
+
+    private var sidebarButton: some View {
+        let label = sidebarVisible ? L10n.text("收起侧栏") : L10n.text("展开侧栏")
+        return Button {
+            sidebarVisible.toggle()
+        } label: {
+            Image(systemName: "sidebar.leading").frame(width: 26, height: 26)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(label)
+        .help(label)
     }
 
     private func navigationItem(_ tab: SectionTab) -> some View {
