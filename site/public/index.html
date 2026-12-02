@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f7f9f7">
+  <meta name="description" content="EdgeDesk 是一款开源 macOS 菜单栏工具。切换 Cloudflare 账号，查看 Workers Builds 的构建与部署，管理 DNS 和 Worker 域名。">
+  <title>EdgeDesk · Cloudflare 菜单栏工具</title>
+  <link rel="icon" type="image/png" href="./icon.png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="wrap masthead">
+    <a class="brand" href="./" aria-label="EdgeDesk 首页"><img src="./icon.png" alt="" width="32" height="32">EdgeDesk</a>
+    <nav aria-label="页面导航"><a href="#install">安装指南</a><a href="https://github.com/YuleShaw/EdgeDesk" lang="en">GitHub ↗</a></nav>
+  </header>
+  <main>
+    <section class="wrap hero" aria-labelledby="hero-title">
+      <div class="intro">
+        <h1 id="hero-title">在 Mac 菜单栏<br>查看 <span>Cloudflare</span> 构建</h1>
+        <p>切换账号，找到刚刚失败的 Worker 构建，查看对应分支和提交。需要调整域名时，直接在 Mac 上完成。</p>
+        <div class="actions">
+          <a class="primary" href="https://github.com/YuleShaw/EdgeDesk/releases/latest/download/EdgeDesk-macOS-arm64.zip"><span aria-hidden="true">↓</span> 下载 EdgeDesk</a>
+          <a class="secondary" href="https://github.com/YuleShaw/EdgeDesk/releases/latest">版本说明 ↗</a>
+        </div>
+        <div class="requirement">Apple Silicon <i></i> macOS 14 或更高版本 <i></i> ZIP</div>
+      </div>
+      <figure class="preview" aria-label="包含示例数据的菜单栏构建预览">
+        <div class="menustrip"><span>EdgeDesk</span><span aria-hidden="true">☁</span></div>
+        <div class="popover">
+          <div class="pophead"><img src="./icon.png" alt="" width="32" height="32"><strong>EdgeDesk</strong><span>示例账号</span></div>
+          <div class="poplabel">Workers Builds</div>
+          <div class="build"><div><b>api-worker</b><small>feature/auth</small></div><span class="fail">失败</span></div>
+          <div class="build"><div><b>web-preview</b><small>preview</small></div><span class="running">构建中</span></div>
+          <div class="build"><div><b>storefront</b><small>main</small></div><span class="pass">成功</span></div>
+        </div>
+        <figcaption>菜单栏预览 · 示例数据</figcaption>
+      </figure>
+    </section>
+    <section class="wrap capabilities" aria-label="主要功能">
+      <article><span class="feature-icon" aria-hidden="true">↔</span><h2>切换多个账号</h2><p>在浏览器完成 Cloudflare 授权，选择要显示的账号。登录凭据保存在本机钥匙串。</p></article>
+      <article><span class="feature-icon" aria-hidden="true">⌁</span><h2>追踪构建与部署</h2><p>查看 Workers Builds 的进行中、成功和失败状态，再打开 Worker 查看构建历史和当前部署。</p></article>
+      <article><span class="feature-icon" aria-hidden="true">◎</span><h2>管理域名与 DNS</h2><p>添加域名区域、编辑常用 DNS 记录，或将域名绑定到 Worker。保存前可核对目标账号与变更。</p></article>
+    </section>
+    <section class="guide" id="install" aria-labelledby="guide-title">
+      <div class="wrap guidance">
+        <div class="guide-title"><h2 id="guide-title">首次安装</h2><a href="https://github.com/YuleShaw/EdgeDesk">查看源码与构建说明 ↗</a></div>
+        <ol>
+          <li><h3>下载并校验 ZIP</h3><p>将 ZIP 和<a href="https://github.com/YuleShaw/EdgeDesk/releases/latest/download/SHA256SUMS.txt">校验文件</a>放在同一目录，在该目录执行：</p><code>shasum -a 256 -c SHA256SUMS.txt</code></li>
+          <li><h3>移入「应用程序」</h3><p>确认校验结果为 OK 后，解压 ZIP 并打开 EdgeDesk.app。当前构建采用本地签名，未通过 Apple 公证。若 macOS 阻止打开，确认下载来源后，在「系统设置 → 隐私与安全性」中选择「仍要打开」。</p></li>
+          <li><h3>连接 Cloudflare</h3><p>在菜单栏打开 EdgeDesk，选择「在浏览器中连接 Cloudflare」。查看构建可使用只读权限；需要编辑 DNS 或绑定 Worker 时，选择「管理域名」。</p></li>
+        </ol>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap"><span>EdgeDesk</span><small>独立开源项目，与 Cloudflare 无隶属关系。</small><a href="https://github.com/YuleShaw/EdgeDesk/issues">反馈问题 ↗</a></footer>
+</body>
+</html>

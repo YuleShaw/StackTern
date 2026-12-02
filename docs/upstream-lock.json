@@ -1,0 +1,22 @@
+{
+  "contracts": {
+    "GET /accounts": "77194ae3b3fbcaa5c56d1de289c69b9c577cad6dfb8cee4c0e4b21dd700c9921",
+    "GET /accounts/{account_id}/builds/builds/latest": "ec8915696a83398e52de17fa6261a6b2f8e015ebf86ca1348febbd0a8046d581",
+    "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds": "439e05075db86166050934c9194f80418eb8dbff0debda1b442cd9ea1225c657",
+    "GET /accounts/{account_id}/workers/domains": "bafe89572e3a97d337510da0bdc5f8fdf3ab7a884535494c7dcd30886c6d3589",
+    "GET /accounts/{account_id}/workers/scripts": "9c87ecbd7a1b5f5b767c08851919b76aff25a152d60a3e2f95c50465c40088a7",
+    "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments": "b8cd40f2d2c041e164cd1ffb4fd2e89edc1ae7b7d4f770c4b079fe9b58d6e413",
+    "GET /zones": "73d5426f041b8f3af5a6d68a5c14af4a1cb2ddf2912a34c3badb157019adbf2c",
+    "GET /zones/{zone_id}": "bf00f6982cea3cc3b1229a151f1c17353017c0b037994a4115f9f2c0b59d16fa",
+    "GET /zones/{zone_id}/dns_records": "3a54808e53d50a9dd8b62c8284de240994d428fa68fdbe3c7eedd82c6f8a7179",
+    "PATCH /zones/{zone_id}/dns_records/{dns_record_id}": "6ca336efdfa3db51070f2830783d39b3dece2c432f0df3d269c3e8ff7b562eb4",
+    "POST /zones": "38b6af7ef9b8207512e5b4332f2a0119b9ada68d37409ae72b55363a94913a8b",
+    "POST /zones/{zone_id}/dns_records": "b5487d7ff1a7dbe55e602053446eef490b7a86424f647b400c77456b52bc6d20",
+    "PUT /accounts/{account_id}/workers/domains": "b74a8b5c38fef1085e111f0fc3cd4833a6baf55b688adfc5f058a3a600c31a66"
+  },
+  "revisions": {
+    "cloudflare/mcp": "c98c95bb92e19b477255eb02dc7c67866ca64997",
+    "lloydhumphreys/cf-worker-widget": "acca3cfe268594c03488cadbdaefabb06bcd1cb2",
+    "waltzaround/flareops": "bf0cac4e2104a5ff5a5ec3eece7453a218e93793"
+  }
+}

@@ -1,0 +1,204 @@
+import CloudCore
+import Foundation
+import Security
+import SwiftUI
+
+struct Account: Codable, Hashable, Identifiable {
+    let id: String
+    var name: String
+    var grantKey: String? = nil
+    var management: Bool? = nil
+}
+
+private struct CredentialError: LocalizedError {
+    let errorDescription: String?
+    init(_ status: OSStatus) {
+        if status == errSecItemNotFound {
+            errorDescription = "钥匙串中没有此账号的凭据，请打开「账号」重新连接。"
+        } else {
+            let detail = SecCopyErrorMessageString(status, nil) as String? ?? "\(status)"
+            errorDescription = "无法访问登录钥匙串。\(detail)"
+        }
+    }
+}
+
+private enum Tokens {
+    static func query(_ account: String) -> [CFString: Any] {
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: "local.edgedesk.cloudflare",
+         kSecAttrAccount: account, kSecAttrSynchronizable: false]
+    }
+
+    static func data(_ account: String) throws -> Data {
+        var q = query(account)
+        q[kSecReturnData] = true
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(q as CFDictionary, &item)
+        guard status == errSecSuccess else { throw CredentialError(status) }
+        guard let data = item as? Data else { throw CredentialError(errSecDecode) }
+        return data
+    }
+
+    static func load(_ account: String) throws -> String {
+        guard let text = String(data: try data(account), encoding: .utf8) else { throw CredentialError(errSecDecode) }
+        return text
+    }
+
+    static func save(_ data: Data, for account: String, allowCreate: Bool = true) throws {
+        var q = query(account)
+        var status = SecItemUpdate(q as CFDictionary, [kSecValueData: data] as CFDictionary)
+        if status == errSecItemNotFound && allowCreate {
+            q[kSecValueData] = data
+            q[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            q[kSecAttrLabel] = "EdgeDesk · Cloudflare API"
+            status = SecItemAdd(q as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else { throw CredentialError(status) }
+    }
+
+    static func remove(_ account: String) throws {
+        let status = SecItemDelete(query(account) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw CredentialError(status) }
+    }
+}
+
+enum SectionTab: String, CaseIterable {
+    case workers = "Workers"
+    case domains = "域名管理"
+    case accounts = "账号"
+
+    var icon: String {
+        switch self {
+        case .workers: return "bolt.horizontal.circle"
+        case .domains: return "globe"
+        case .accounts: return "person.2"
+        }
+    }
+}
+
+@MainActor
+final class Desk: ObservableObject {
+    @Published private(set) var profiles: [Account]
+    @Published private(set) var current: Account?
+    @Published private(set) var client: CFClient?
+    @Published private(set) var workers = WorkersModel()
+    @Published private(set) var credentialProblem: String?
+    @Published var section: SectionTab
+    private var refreshLoop: Task<Void, Never>?
+    private var sessions: [String: BrowserSession] = [:]
+
+    init() {
+        let savedAccounts: [Account] = (UserDefaults.standard.data(forKey: "accounts")
+            .flatMap { try? JSONDecoder().decode([Account].self, from: $0) }) ?? []
+        profiles = savedAccounts
+        section = savedAccounts.isEmpty ? .accounts : .workers
+        let saved = UserDefaults.standard.string(forKey: "selectedAccount")
+        if let account = profiles.first(where: { $0.id == saved }) ?? profiles.first { select(account) }
+    }
+
+    func select(_ account: Account) {
+        do {
+            let connection: CFClient
+            if let key = account.grantKey {
+                let session: BrowserSession
+                if let existing = sessions[key] { session = existing }
+                else {
+                    let grant = try JSONDecoder().decode(CloudGrant.self, from: Tokens.data(key))
+                    session = BrowserSession(grant: grant) { updated in
+                        try Tokens.save(JSONEncoder().encode(updated), for: key, allowCreate: false)
+                    }
+                    sessions[key] = session
+                }
+                connection = CFClient(accountID: account.id, gateway: CloudMCP(), allowsChanges: account.management == true) {
+                    try await session.token()
+                }
+            } else {
+                connection = CFClient(accountID: account.id, token: try Tokens.load(account.id))
+            }
+            activate(account, connection: connection)
+        }
+        catch {
+            activate(account, connection: nil)
+            credentialProblem = error.localizedDescription
+            section = .accounts
+        }
+    }
+
+    private func activate(_ account: Account?, connection: CFClient?) {
+        refreshLoop?.cancel()
+        let model = WorkersModel()
+        workers = model
+        current = account
+        credentialProblem = nil
+        client = connection
+        UserDefaults.standard.set(account?.id, forKey: "selectedAccount")
+        guard let connection else { return }
+        refreshLoop = Task {
+            while !Task.isCancelled {
+                await model.reload(client: connection)
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            }
+        }
+    }
+
+    func save(name: String, id: String, newToken: String, editing: Bool) async throws {
+        let account = Account(id: id.lowercased(), name: name)
+        if !editing, profiles.contains(where: { $0.id == account.id }) {
+            throw NSError(domain: "EdgeDesk", code: 1, userInfo: [NSLocalizedDescriptionKey: "这个 Account ID 已添加，可在现有账号上更新 Token。"])
+        }
+        let token = try newToken.isEmpty ? Tokens.load(account.id) : newToken
+        let connection = CFClient(accountID: account.id, token: token)
+        // Check the same account-scoped resource that will appear in the overview.
+        let _: [WorkerScript] = try await connection.get(["accounts", account.id, "workers", "scripts"])
+        try Task.checkCancellation()
+        if !newToken.isEmpty { try Tokens.save(Data(token.utf8), for: account.id) }
+        var updated = profiles.filter { $0.id != account.id }
+        updated.append(account)
+        try persist(updated.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
+        activate(account, connection: connection)
+        section = .workers
+    }
+
+    func bind(_ selected: [CloudAccount], grant: CloudGrant, management: Bool) throws {
+        guard !selected.isEmpty else { return }
+        let key = "oauth-" + UUID().uuidString
+        let ids = Set(selected.map(\.id))
+        let replaced = profiles.filter { ids.contains($0.id) }
+        let imported = selected.map { remote in
+            Account(id: remote.id, name: replaced.first { $0.id == remote.id }?.name ?? remote.name,
+                    grantKey: key, management: management)
+        }
+        let next = profiles.filter { !ids.contains($0.id) } + imported
+        let encoded = try JSONEncoder().encode(grant)
+        try Tokens.save(encoded, for: key)
+        do { try persist(next.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) }
+        catch { try? Tokens.remove(key); throw error }
+        let preferred = imported.first { $0.id == current?.id } ?? imported[0]
+        select(preferred)
+        if client != nil { section = .workers }
+        for old in replaced {
+            do { try releaseCredential(of: old, keeping: profiles) }
+            catch { credentialProblem = "已保存新的授权，清理旧钥匙串项目时出现问题。\(error.localizedDescription)" }
+        }
+    }
+
+    private func releaseCredential(of account: Account, keeping otherAccounts: [Account]) throws {
+        let key = account.grantKey ?? account.id
+        if otherAccounts.contains(where: { ($0.grantKey ?? $0.id) == key }) { return }
+        try Tokens.remove(key)
+        sessions.removeValue(forKey: key)
+    }
+
+    func remove(_ account: Account) throws {
+        let next = profiles.filter { $0.id != account.id }
+        try releaseCredential(of: account, keeping: next)
+        try persist(next)
+        if current?.id == account.id {
+            if let first = profiles.first { select(first) } else { activate(nil, connection: nil) }
+        }
+    }
+
+    private func persist(_ updated: [Account]) throws {
+        UserDefaults.standard.set(try JSONEncoder().encode(updated), forKey: "accounts")
+        profiles = updated
+    }
+}

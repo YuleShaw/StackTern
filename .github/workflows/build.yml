@@ -1,0 +1,45 @@
+name: Build and release
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: ./build.sh --test
+      - run: ./build.sh
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify version and platform
+        run: |
+          test "$(uname -m)" = arm64
+          test "v$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)" = "$GITHUB_REF_NAME"
+      - run: ./build.sh --test
+      - run: ./build.sh
+      - name: Package and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          codesign --verify --strict --deep EdgeDesk.app
+          ditto -c -k --keepParent --norsrc EdgeDesk.app EdgeDesk-macOS-arm64.zip
+          shasum -a 256 EdgeDesk-macOS-arm64.zip > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "EdgeDesk $GITHUB_REF_NAME" --generate-notes EdgeDesk-macOS-arm64.zip SHA256SUMS.txt
