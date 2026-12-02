@@ -87,6 +87,7 @@ final class Desk: ObservableObject {
     @Published private(set) var credentialProblem: String?
     let dashboard = DashboardStore()
     let services = ExternalServices()
+    @Published var pullRoute: GitHubPullRoute?
     @Published var showingTrayWorkers = false
     @Published var section: SectionTab = .home
     private var modelsByAccount: [String: WorkersModel] = [:]

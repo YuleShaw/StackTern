@@ -47,6 +47,12 @@ struct ServiceSnapshot {
     var error: String?
     var loading = false
     var updated: Date?
+    var refreshResult: DashboardRefresh = .pending
+
+    func refreshed(with rows: [ServiceResource]) -> ServiceSnapshot {
+        let change = DashboardRefresh(sameAsPrevious: updated.map { _ in sameResources(resources, rows) })
+        return ServiceSnapshot(resources: rows, updated: Date(), refreshResult: change)
+    }
 }
 
 struct ServiceCredentials {
@@ -81,6 +87,7 @@ final class ExternalServices: ObservableObject {
     @Published private var selection: [String: String]
     private let defaults: UserDefaults
     private let credentials: ServiceCredentials
+    private let discoverNeon: (String, Bool) async throws -> [NeonOrganization]
     private let loadBrowser: Loader
     private let githubToken: (String) async throws -> String
     private let githubRun: (ServiceResource, String) async throws -> GitHubWorkflowRun?
@@ -93,6 +100,9 @@ final class ExternalServices: ObservableObject {
     private var saving = Set<String>()
 
     init(defaults: UserDefaults = .standard, credentials: ServiceCredentials = .keychain,
+         discoverNeon: @escaping (String, Bool) async throws -> [NeonOrganization] = {
+             try await ServiceCatalog().neonOrganizations(token: $0, browser: $1)
+         },
          loadBrowser: @escaping Loader = { kind, config, token in
              switch kind {
              case .neon: return try await ServiceCatalog().neonBrowserProjects(organizationID: config.organizationID, token: token)
@@ -110,6 +120,7 @@ final class ExternalServices: ObservableObject {
         self.defaults = defaults
         self.credentials = credentials
         self.load = load
+        self.discoverNeon = discoverNeon
         self.loadBrowser = loadBrowser
         self.renew = renew
         self.githubRun = githubRun
@@ -139,7 +150,36 @@ final class ExternalServices: ObservableObject {
         return (access.config, !access.apiKey.isEmpty, access.githubLogin)
     }
 
-    private func browserRows(_ profile: ServiceProfile, saved: ServiceAccess, grant: CloudGrant) async throws -> [ServiceResource] {
+    func neonOrganizations(existing: ServiceProfile?, replacementKey: String?, grant: CloudGrant?) async throws -> [NeonOrganization] {
+        if let existing, existing.kind != .neon { throw ServiceFormError("此连接不是 Neon 账号。") }
+        let token: String
+        if let grant {
+            guard grant.provider == .neon else { throw ServiceFormError("授权服务不匹配。") }
+            token = grant.accessToken
+        } else if let key = replacementKey?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
+            token = key
+        } else if let existing {
+            token = try access(existing.id).apiKey
+        } else { throw ServiceFormError("请输入 Neon API Key。") }
+        let options = try await discoverNeon(token, grant != nil)
+        guard !options.isEmpty else { throw ServiceFormError("该 Neon 账号没有可见的组织。请检查登录账号及组织成员权限。") }
+        return options
+    }
+
+    func savedNeonGrant(_ profile: ServiceProfile) async throws -> CloudGrant {
+        guard profile.kind == .neon, let stored = try access(profile.id).grant, stored.provider == .neon else {
+            throw ServiceFormError("此账号需要重新授权 Neon。")
+        }
+        if requests[profile.id] != nil || stored.expiresAt.timeIntervalSinceNow <= 60 {
+            await refresh(profile.id)
+        }
+        guard let current = try access(profile.id).grant, current.provider == .neon, current.expiresAt > Date() else {
+            throw ServiceFormError("Neon 授权已过期，请重新登录。")
+        }
+        return current
+    }
+
+    private func freshBrowserGrant(_ profile: ServiceProfile, saved: ServiceAccess, grant: CloudGrant) async throws -> CloudGrant {
         var current = pendingGrants[profile.id] ?? grant
         if current.expiresAt.timeIntervalSinceNow <= 60 {
             current = try await renew(current)
@@ -152,7 +192,7 @@ final class ExternalServices: ObservableObject {
             try credentials.write(profile.id, JSONEncoder().encode(renewed))
             pendingGrants[profile.id] = nil
         }
-        return try await loadBrowser(profile.kind, saved.config, current.accessToken)
+        return current
     }
 
     func refresh(_ id: String) async {
@@ -162,16 +202,26 @@ final class ExternalServices: ObservableObject {
         let request = Task { @MainActor in
             do {
                 let saved = try access(id)
-                let rows: [ServiceResource]
+                let token: String
                 if let grant = saved.grant {
                     guard let provider = profile.kind.browserProvider, grant.provider == provider else { throw ServiceFormError("授权服务不匹配。") }
-                    rows = try await browserRows(profile, saved: saved, grant: grant)
-                } else {
-                    let token = try await token(for: saved)
-                    rows = try await load(profile.kind, saved.config, token)
+                    token = try await freshBrowserGrant(profile, saved: saved, grant: grant).accessToken
+                } else { token = try await self.token(for: saved) }
+                var config = saved.config
+                if profile.kind == .neon && config.organizationID.isEmpty {
+                    let options = try await discoverNeon(token, saved.grant != nil)
+                    guard !options.isEmpty else { throw ServiceFormError("该 Neon 账号没有可见的组织。") }
+                    guard options.count == 1 else { throw ServiceFormError("此连接可以访问多个 Neon 组织。请在「服务连接」编辑连接并选择组织。") }
+                    config.organizationID = options[0].id
                 }
+                let rows = try await (saved.grant == nil ? load : loadBrowser)(profile.kind, config, token)
                 guard !Task.isCancelled else { return }
-                snapshots[id] = ServiceSnapshot(resources: rows, updated: Date())
+                if config.organizationID != saved.config.organizationID {
+                    var updated = try access(id)
+                    updated.config.organizationID = config.organizationID
+                    try credentials.write(id, JSONEncoder().encode(updated))
+                }
+                snapshots[id] = (snapshots[id] ?? ServiceSnapshot()).refreshed(with: rows)
             } catch {
                 guard !Task.isCancelled else { return }
                 snapshots[id, default: ServiceSnapshot()].error = error.localizedDescription
@@ -199,15 +249,26 @@ final class ExternalServices: ObservableObject {
     func githubAccessRevision(for connectionID: String) -> Int { githubRevisions[connectionID, default: 0] }
 
     func latestGitHubRun(for connectionID: String, repository: ServiceResource) async throws -> GitHubWorkflowRun? {
+        try await withGitHubRepository(for: connectionID, repository: repository,
+                                       revision: githubAccessRevision(for: connectionID)) { key in
+            try await githubRun(repository, key)
+        }
+    }
+
+    func withGitHubRepository<T>(for connectionID: String, repository: ServiceResource, revision: Int, writing: Bool = false,
+                                 perform: (String) async throws -> T) async throws -> T {
         guard profiles.contains(where: { $0.id == connectionID && $0.kind == .github }),
               snapshots[connectionID]?.resources.contains(where: { $0.id == repository.id && $0.name == repository.name }) == true else {
             throw ServiceFormError("仓库不在此连接的清单中，请刷新。")
         }
-        let revision = githubAccessRevision(for: connectionID)
+        guard githubAccessRevision(for: connectionID) == revision else { throw ServiceFormError("GitHub 连接已改变，请重新打开。") }
+        if writing && !saving.insert(connectionID).inserted { throw ServiceFormError("此连接已有操作正在进行。") }
+        defer { if writing { saving.remove(connectionID) } }
         let key = try await token(for: access(connectionID))
-        let run = try await githubRun(repository, key)
         guard githubAccessRevision(for: connectionID) == revision else { throw ServiceFormError("GitHub 连接已改变，请刷新。") }
-        return run
+        let result = try await perform(key)
+        guard githubAccessRevision(for: connectionID) == revision else { throw ServiceFormError("GitHub 连接已改变，请刷新。") }
+        return result
     }
 
     /// An explicit empty string selects public access. Nil and whitespace-only edits retain the saved key.
@@ -259,7 +320,7 @@ final class ExternalServices: ObservableObject {
         pendingGrants[profile.id] = nil
         if profile.kind == .github { githubRevisions[profile.id, default: 0] += 1 }
         profiles = next
-        snapshots[profile.id] = ServiceSnapshot(resources: resources, updated: Date())
+        snapshots[profile.id] = ServiceSnapshot().refreshed(with: resources)
         select(profile)
     }
 

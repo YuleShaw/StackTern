@@ -43,7 +43,7 @@ struct DashboardPageEditor: View {
             if !isHome {
                 HStack(spacing: 10) {
                     Text("页面名称").font(.callout)
-                    TextField("例如：NeedToken", text: $draft.name)
+                    TextField("例如：StackTern", text: $draft.name)
                 }
                 .padding(.horizontal, 18).padding(.vertical, 10)
                 Divider()

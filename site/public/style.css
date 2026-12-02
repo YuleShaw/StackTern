@@ -1,5 +1,6 @@
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color-scheme: light dark;
   color: #26263a; background: #fafafe; -webkit-text-size-adjust: 100%;
   --ink: #24213f; --muted: #57566a; --rule: #dcdbea; --accent: #5146a0;
 }
@@ -54,4 +55,13 @@ footer { padding-block: 23px; display: flex; align-items: baseline; gap: 15px; c
   .capabilities article { display: grid; grid-template-columns: 30px 1fr; gap: 3px 12px }.capabilities h2 { margin: 1px 0 0 }.capabilities p { grid-column: 2; margin-top: 0 }
   .guidance { grid-template-columns: 1fr; gap: 24px; padding-block: 31px }.guide-title h2 { font-size: 27px }
   footer { flex-wrap: wrap; gap: 7px 12px }footer a { margin-left: 0 }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root { background: #171720; color: #efedf7; --ink: #f4f1fc; --muted: #c2bed1; --rule: #454251; --accent: #bdb3ff }
+  .primary { color: #25213b; background: #c8bfff }.primary:hover { background: #e0d9ff }
+  .guide, .feature-icon { background: #24232f }
+  .preview { background: linear-gradient(145deg, #302c44, #34384f 65%, #272939); border-color: #4b4960 }
+  .preview figcaption { color: #dbd7e8 }
+  code { color: #e0dafb; background: #343141 }
 }

@@ -50,13 +50,18 @@ extension ServiceCatalog {
                     url: URL(string: "https://github.com")!.appending(path: location),
                     defaultBranch: repo.default_branch, pushedAt: repo.pushed_at))
             }
-            guard let link = http.value(forHTTPHeaderField: "Link"),
-                  let match = link.firstMatch(of: #/<([^>]+)>;\s*rel="next"/#) else { return resources }
-            // Only take the next page number. All authenticated URLs are built on our fixed GitHub endpoint.
-            guard let next = URLComponents(string: String(match.output.1))?.queryItems?.first(where: { $0.name == "page" })?.value,
-                  let number = Int(next), number > page else { throw CFError("GitHub 返回了无效的仓库分页链接。") }
+            guard let number = try Self.githubNextPage(http, after: page) else { return resources }
             page = number
         }
+    }
+
+    static func githubNextPage(_ http: HTTPURLResponse, after page: Int) throws -> Int? {
+        guard let link = http.value(forHTTPHeaderField: "Link"),
+              let match = link.firstMatch(of: #/<([^>]+)>;\s*rel="next"/#) else { return nil }
+        // Only take the next page number. All authenticated URLs are built on our fixed GitHub endpoint.
+        guard let next = URLComponents(string: String(match.output.1))?.queryItems?.first(where: { $0.name == "page" })?.value,
+              let number = Int(next), number > page else { throw CFError("GitHub 返回了无效的仓库分页链接。") }
+        return number
     }
 
     public func githubLatestRun(repository: String, repositoryID: String, apiKey: String) async throws -> GitHubWorkflowRun? {
@@ -84,7 +89,7 @@ extension ServiceCatalog {
             url: URL(string: "https://github.com")!.appending(path: path).appending(path: "actions/runs/\(run.id)"))
     }
 
-    private static func githubRepositoryPath(_ fullName: String) throws -> String {
+    static func githubRepositoryPath(_ fullName: String) throws -> String {
         let parts = fullName.split(separator: "/", omittingEmptySubsequences: false)
         let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._")
         guard parts.count == 2, parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." &&
@@ -92,16 +97,24 @@ extension ServiceCatalog {
         return fullName
     }
 
-    private func githubGet<T: Decodable>(_ url: URL, apiKey: String) async throws -> (T, HTTPURLResponse) {
+    func githubGet<T: Decodable>(_ url: URL, apiKey: String) async throws -> (T, HTTPURLResponse) {
+        try await githubRequest(url, apiKey: apiKey, permission: "查看工作流需要 Actions 只读权限。")
+    }
+
+    func githubRequest<T: Decodable>(_ url: URL, apiKey: String, method: String = "GET", body: Data? = nil,
+                                     permission: String) async throws -> (T, HTTPURLResponse) {
         guard !apiKey.isEmpty, !apiKey.contains(where: \.isWhitespace) else { throw CFError("请输入有效的 GitHub 访问令牌。") }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
+        request.httpMethod = method
+        request.httpBody = body
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         request.setValue("Bearer " + apiKey, forHTTPHeaderField: "Authorization")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
         request.setValue("StackTern", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request, delegate: NoRedirect())
         guard let http = response as? HTTPURLResponse else { throw CFError("未收到 GitHub 的 HTTP 响应。") }
-        guard http.statusCode == 200 else {
+        guard (200..<300).contains(http.statusCode) else {
             let message: String
             switch http.statusCode {
             case 429,
@@ -109,11 +122,16 @@ extension ServiceCatalog {
                     http.value(forHTTPHeaderField: "Retry-After") != nil:
                 message = "GitHub 请求已限流，请稍后刷新。"
             case 401: message = "GitHub 凭据已失效，请重新连接。"
-            case 403, 404: message = "请检查 GitHub 账号、所选仓库及其读取权限。查看工作流需要 Actions 只读权限。"
+            case 403, 404: message = "请检查 GitHub 账号、仓库访问权限和仓库规则。" + permission
+            case 405: message = "GitHub 当前不允许合并，请检查分支保护、必需审核、检查和合并队列。"
+            case 409: message = "PR 或分支已更新，请刷新并重新确认。"
+            case 422: message = "GitHub 拒绝了请求，请检查分支、现有 PR 或仓库允许的合并方式。"
             case 301, 302, 307, 308: message = "资源地址已变更，请刷新 GitHub 仓库列表。"
             default: message = "GitHub 请求失败，请稍后刷新。"
             }
-            throw CFError("HTTP \(http.statusCode) · " + message)
+            let explanation = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String
+            let detail = method == "GET" ? nil : explanation?.replacingOccurrences(of: apiKey, with: "•••")
+            throw CFError("HTTP \(http.statusCode) · " + message + (detail.map { " " + $0.prefix(300) } ?? ""))
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601

@@ -38,8 +38,31 @@ struct AccountPicker: View {
     }
 }
 
+enum AppAppearance: String, CaseIterable {
+    case system, light, dark
+
+    static let preferenceKey = "stacktern.appearance"
+
+    var title: String {
+        switch self {
+        case .system: return "跟随系统"
+        case .light: return "浅色"
+        case .dark: return "深色"
+        }
+    }
+
+    @MainActor func apply() {
+        switch self {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
 struct Workspace: View {
     @ObservedObject var desk: Desk
+    @AppStorage(AppAppearance.preferenceKey) private var appearance = AppAppearance.system
 
     private var selection: Binding<SectionTab?> {
         Binding(get: { desk.section }, set: { if let tab = $0 { desk.section = tab } })
@@ -68,6 +91,18 @@ struct Workspace: View {
                 }
                 .listStyle(.sidebar)
                 .accessibilityLabel("管理窗口导航")
+                Divider()
+                HStack(spacing: 5) {
+                    Image(systemName: "circle.lefthalf.filled").accessibilityHidden(true)
+                    Picker("外观", selection: $appearance) {
+                        ForEach(AppAppearance.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.menu).controlSize(.small)
+                    .onChange(of: appearance) { _, mode in mode.apply() }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
             }
             .navigationSplitViewColumnWidth(min: 148, ideal: 172, max: 200)
         } detail: {
@@ -88,6 +123,7 @@ struct Workspace: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
+        .sheet(item: $desk.pullRoute) { route in GitHubPullSheet(services: desk.services, route: route) }
     }
 
     private func navigationItem(_ tab: SectionTab) -> some View {

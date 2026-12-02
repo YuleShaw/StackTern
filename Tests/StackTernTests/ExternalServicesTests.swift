@@ -16,6 +16,39 @@ struct ExternalServicesTests {
         }
     }
 
+    @Test func legacyNeonConnectionDiscoversSingleOrgAndRetainsSelectionAcrossLaunch() async throws {
+        let suite = "StackTernTests.neon.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let vault = Vault()
+        var lookups = 0
+        var organizations = [NeonOrganization(id: "eu", name: "Europe"), .init(id: "us", name: "America")]
+        var lastProjectOrg: String?
+        func service() -> ExternalServices {
+            ExternalServices(defaults: defaults, credentials: vault.credentials, discoverNeon: { key, browser in
+                #expect(key == "local-test-key" && !browser)
+                lookups += 1
+                return organizations
+            }, load: { _, config, _ in lastProjectOrg = config.organizationID; return [] })
+        }
+        let old = service()
+        try await old.save(existing: nil, name: "DB", kind: .neon, config: .init(), replacementKey: "local-test-key")
+        let profile = try #require(old.current(.neon))
+        await old.refresh(profile.id)
+        #expect(old.snapshots[profile.id]?.error?.contains("多个 Neon 组织") == true)
+        #expect(try old.editingConfig(profile).config.organizationID == "")
+        #expect(try await old.neonOrganizations(existing: profile, replacementKey: nil, grant: nil) == organizations)
+        organizations = [.init(id: "eu", name: "Europe")]
+        await old.refresh(profile.id)
+        #expect(lastProjectOrg == "eu")
+        #expect(try old.editingConfig(profile).config.organizationID == "eu")
+        let restored = service()
+        let before = lookups
+        await restored.refresh(profile.id)
+        #expect(lookups == before)
+        #expect(restored.snapshots[profile.id]?.error == nil)
+    }
+
     @Test func githubCLIUsesSelectedIdentityAndResolvesTokenAgainForActions() async throws {
         let suite = "StackTernTests.services.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

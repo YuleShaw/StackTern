@@ -68,6 +68,7 @@ struct CFInventoryItem: Identifiable, Equatable {
 final class CFInventoryModel: ObservableObject {
     @Published private(set) var items: [CFInventoryItem] = []
     @Published private(set) var updated: Date?
+    private(set) var refreshResult: DashboardRefresh = .pending
     @Published private(set) var loading = false
     @Published private(set) var error: String?
     private var request: Task<Void, Never>?
@@ -78,7 +79,9 @@ final class CFInventoryModel: ObservableObject {
         // The account and resource category own this read even as picker views come and go.
         let task = Task {
             do {
-                items = try await fetch()
+                let next = try await fetch()
+                refreshResult = DashboardRefresh(sameAsPrevious: updated.map { _ in sameResources(items, next) })
+                items = next
                 updated = Date()
                 error = nil
             } catch {

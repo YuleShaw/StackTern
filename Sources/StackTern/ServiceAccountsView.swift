@@ -120,6 +120,11 @@ private struct ServiceConnectionForm: View {
     @State private var useBrowser: Bool
     @State private var browser: BrowserBinding?
     @State private var pendingGrant: CloudGrant?
+    @State private var neonOrganizations: [NeonOrganization]?
+    @State private var replaceNeonLogin = false
+    private var usesSavedNeonLogin: Bool {
+        kind == .neon && useBrowser && editor.profile?.browserAuthorized == true && !replaceNeonLogin
+    }
     @State private var githubLogin: String
     @State private var githubAccounts: [String] = []
     @State private var deviceCode: String?
@@ -161,14 +166,23 @@ private struct ServiceConnectionForm: View {
                         if useBrowser {
                             githubBrowserOptions
                         } else {
-                            Text("在 GitHub 选择需要展示的仓库。仓库清单需要 Metadata 只读权限，工作流还需要 Actions 只读权限。")
+                            Text("选择需要展示的仓库。仓库与分支需要 Metadata、Contents 读取；PR 和 CI 按需启用 Pull requests、Actions、Checks、Commit statuses 读取。创建 PR 需要 Pull requests 写入，合并需要 Contents 写入。")
                                 .font(.caption).foregroundStyle(.secondary)
                             Link("创建细粒度个人访问令牌 ↗", destination: URL(string: "https://github.com/settings/personal-access-tokens/new")!)
                         }
                     case .neon:
-                        field("组织 ID") { TextField(useBrowser ? "只有一个组织时可留空" : "组织密钥可留空", text: $config.organizationID) }
-                        Text(useBrowser ? "网页授权仅读取项目清单。属于多个组织时，请填写要查看的组织 ID。" : "个人密钥访问组织项目时，请填写该组织的 ID。")
-                            .font(.caption).foregroundStyle(.secondary)
+                        if let organizations = neonOrganizations {
+                            if organizations.count == 1, let organization = organizations.first {
+                                LabeledContent("关联组织", value: organization.name)
+                            } else {
+                                Picker("关联组织", selection: $config.organizationID) {
+                                    Text("选择组织").tag("")
+                                    ForEach(organizations) { org in Text(org.name + " · " + org.id).tag(org.id) }
+                                }
+                            }
+                        } else {
+                            Text("连接后将自动读取可访问的组织。").font(.caption).foregroundStyle(.secondary)
+                        }
                     case .upstash:
                         if useBrowser {
                             Text("在网页中选择个人账号或团队，并勾选只读权限。此连接用于查看 Redis 数据库清单。")
@@ -206,8 +220,13 @@ private struct ServiceConnectionForm: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if let problem { Text(problem).font(.callout).foregroundStyle(.red).textSelection(.enabled) }
-                    if useBrowser && pendingGrant != nil {
-                        Button("换账号重新授权") { pendingGrant = nil; problem = nil }.buttonStyle(.link)
+                    if useBrowser && (pendingGrant != nil || usesSavedNeonLogin) {
+                        Button("换账号重新授权") {
+                            pendingGrant = nil
+                            replaceNeonLogin = true
+                            neonOrganizations = nil
+                            problem = nil
+                        }.buttonStyle(.link)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(18).textFieldStyle(.roundedBorder)
@@ -219,11 +238,13 @@ private struct ServiceConnectionForm: View {
                     .keyboardShortcut(.cancelAction).disabled(busy && !useBrowser)
                 Spacer()
                 if busy { ProgressView().controlSize(.small) }
-                Button(busy ? (browser == nil ? "正在验证…" : "等待网页授权…") : (useBrowser && pendingGrant == nil && kind != .github ? "在浏览器中授权 " + kind.title : "验证并保存")) {
+                Button(saveLabel) {
                     save()
                 }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(!canSave || busy || loginJob != nil)
             }.padding(14)
         }.frame(width: 426, height: kind == .custom ? 432 : 375).interactiveDismissDisabled(busy)
+            .onChange(of: apiKey) { _, _ in if kind == .neon { neonOrganizations = nil } }
+            .onChange(of: useBrowser) { _, _ in neonOrganizations = nil; problem = nil }
             .task(id: useBrowser) {
                 if kind == .github && useBrowser { await refreshGitHubAccounts() }
                 else { loginJob?.cancel() }
@@ -280,6 +301,13 @@ private struct ServiceConnectionForm: View {
         } catch { if !Task.isCancelled { problem = error.localizedDescription } }
     }
 
+    private var saveLabel: String {
+        if busy { return browser == nil ? "正在验证…" : "等待网页授权…" }
+        if useBrowser && pendingGrant == nil && kind != .github && !usesSavedNeonLogin { return "在浏览器中授权 " + kind.title }
+        if kind == .neon && neonOrganizations == nil { return "读取组织" }
+        return "验证并保存"
+    }
+
     private func save() {
         busy = true
         problem = nil
@@ -288,16 +316,33 @@ private struct ServiceConnectionForm: View {
             do {
                 var grant: CloudGrant?
                 if useBrowser, let provider = kind.browserProvider {
-                    if pendingGrant == nil {
+                    if usesSavedNeonLogin, let profile = editor.profile {
+                        grant = try await services.savedNeonGrant(profile)
+                    } else if pendingGrant == nil {
                         let flow = BrowserBinding()
                         browser = flow
                         pendingGrant = try await flow.login(management: false, provider: provider)
                         browser = nil
                     }
-                    grant = pendingGrant
+                    if grant == nil { grant = pendingGrant }
                 }
                 try Task.checkCancellation()
                 let key: String? = !usesKey ? "" : apiKey.isEmpty ? nil : apiKey
+                if kind == .neon && neonOrganizations == nil {
+                    let options = try await services.neonOrganizations(existing: editor.profile, replacementKey: key, grant: grant)
+                    try Task.checkCancellation()
+                    neonOrganizations = options
+                    if options.count == 1 {
+                        config.organizationID = options[0].id
+                        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { name = options[0].name }
+                    } else {
+                        if !options.contains(where: { $0.id == config.organizationID }) { config.organizationID = "" }
+                        return
+                    }
+                }
+                if kind == .neon, name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    name = neonOrganizations?.first { $0.id == config.organizationID }?.name ?? ""
+                }
                 try await services.save(existing: editor.profile, name: name, kind: kind, config: config,
                                         replacementKey: key, browserGrant: grant,
                                         githubLogin: kind == .github && useBrowser ? githubLogin : nil)
@@ -308,6 +353,10 @@ private struct ServiceConnectionForm: View {
     }
 
     private var canSave: Bool {
+        if kind == .neon {
+            if let options = neonOrganizations, !options.contains(where: { $0.id == config.organizationID }) { return false }
+            return useBrowser || editor.hasKey || !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         if useBrowser { return kind != .github || githubAccounts.contains(githubLogin) }
         if usesKey && !editor.hasKey && apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return false }
@@ -328,9 +377,15 @@ private struct ServiceInventory: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var services: ExternalServices
     let profile: ServiceProfile
+    @State private var pullRoute: GitHubPullRoute?
     private var snapshot: ServiceSnapshot { services.snapshots[profile.id] ?? ServiceSnapshot() }
 
     var body: some View {
+        if let pullRoute { GitHubPullSheet(services: services, route: pullRoute) }
+        else { inventory }
+    }
+
+    private var inventory: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: profile.kind.symbol).font(.title3)
@@ -349,7 +404,10 @@ private struct ServiceInventory: View {
             if !snapshot.resources.isEmpty {
                 List(snapshot.resources) { row in
                     if profile.kind == .github {
-                        GitHubRepositoryRow(services: services, connectionID: profile.id, repository: row)
+                        GitHubRepositoryRow(services: services, connectionID: profile.id, repository: row) { mode in
+                            pullRoute = GitHubPullRoute(mode: mode, profile: profile, repository: row,
+                                                       revision: services.githubAccessRevision(for: profile.id))
+                        }
                             .padding(.vertical, 3)
                     } else {
                         HStack {

@@ -3,16 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f8f8fc">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fafafe" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171720" media="(prefers-color-scheme: dark)">
+  <meta property="og:site_name" content="StackTern">
   <meta name="description" content="StackTern 云燕是一款开源 macOS 菜单栏工具。按项目整理 Cloudflare Workers、R2、域名、Neon 项目、Upstash Redis、GitHub 仓库和自定义服务。">
   <title>StackTern 云燕 · macOS 云资源工作台</title>
-  <link rel="icon" type="image/png" href="./icon.png">
+  <link rel="icon" type="image/png" href="./icon.png?v=stacktern">
+  <link rel="apple-touch-icon" href="./icon.png?v=stacktern">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <header class="wrap masthead">
-    <a class="brand" href="./" aria-label="StackTern 首页"><img src="./icon.svg" alt="" width="32" height="32">StackTern</a>
+    <a class="brand" href="./" aria-label="StackTern 首页"><img src="./icon.png?v=stacktern" alt="" width="32" height="32">StackTern</a>
     <nav aria-label="页面导航"><a href="#install">安装指南</a><a href="https://github.com/YuleShaw/StackTern" lang="en">GitHub ↗</a></nav>
   </header>
   <main>
@@ -27,7 +30,10 @@
         <div class="requirement">Apple Silicon <i></i> macOS 14 或更高版本 <i></i> ZIP</div>
       </div>
       <figure class="preview">
-        <img src="./workspace.png" alt="StackTern 的发布中心标签页，显示 GitHub 仓库、最近一次 Actions 运行以及项目关联的云资源" width="1200" height="908">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="./workspace-dark.png">
+          <img src="./workspace.png" alt="StackTern 的发布中心标签页，显示 GitHub 仓库、最近一次 Actions 运行以及项目关联的云资源" width="1200" height="908">
+        </picture>
         <figcaption>项目标签页 · 示例数据</figcaption>
       </figure>
     </section>

@@ -29,6 +29,8 @@ final class StackTernApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let saved = UserDefaults.standard.string(forKey: AppAppearance.preferenceKey)
+        (saved.flatMap(AppAppearance.init(rawValue:)) ?? .system).apply()
         configureMenus()
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.target = self

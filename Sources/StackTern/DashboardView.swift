@@ -133,8 +133,11 @@ struct DashboardView: View {
             }
             .font(.callout.weight(selected ? .semibold : .regular))
             .padding(.horizontal, 9).frame(height: 24)
-            .foregroundStyle(selected ? Color.accentColor : .secondary)
-            .background(selected ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .foregroundStyle(selected ? Color.primary : .secondary)
+            .background(selected ? Color.primary.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .overlay {
+                if selected { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.27)) }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).help(title).frame(maxWidth: compact ? 154 : 240)
@@ -169,6 +172,10 @@ struct DashboardView: View {
                 ServiceDashboardCard(services: services, profile: profile, pins: pins, compact: compact, open: {
                     services.select(profile)
                     openServices()
+                }, openPulls: { mode, repository in
+                    manage()
+                    desk.pullRoute = GitHubPullRoute(mode: mode, profile: profile, repository: repository,
+                                                     revision: services.githubAccessRevision(for: profile.id))
                 })
             } else {
                 missingAccount("服务")
@@ -183,35 +190,77 @@ struct DashboardView: View {
     }
 }
 
+private struct CollapsibleCard<Header: View, Content: View>: View {
+    @AppStorage private var collapsed: Bool
+    let compact: Bool
+    @ViewBuilder let header: (Binding<Bool>) -> Header
+    @ViewBuilder let content: () -> Content
+
+    init(key: String, compact: Bool, @ViewBuilder header: @escaping (Binding<Bool>) -> Header,
+         @ViewBuilder content: @escaping () -> Content) {
+        _collapsed = AppStorage(wrappedValue: false, "stacktern.dashboard.folded." + key)
+        self.compact = compact
+        self.header = header
+        self.content = content
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 6 : 8) {
+            header($collapsed)
+            if !collapsed { content() }
+        }
+        .modifier(CardSurface(compact: compact))
+    }
+}
+
 private struct CardHeader<Switcher: View>: View {
     let provider: String
     let account: String
     let symbol: String
     let tint: Color
     let compact: Bool
-    let loading: Bool
-    let open: () -> Void
+    @Binding var collapsed: Bool
+    let result: DashboardRefresh
+    let updated: Date?
+    let open: (() -> Void)?
     let refresh: () -> Void
     @ViewBuilder var switcher: () -> Switcher
 
+    private var statusTint: Color {
+        switch result {
+        case .failed: return .red
+        case .partial: return .orange
+        case .changed, .loading: return .accentColor
+        default: return .secondary
+        }
+    }
+
     var body: some View {
-        HStack(spacing: compact ? 7 : 10) {
-            Image(systemName: symbol).font(.system(size: compact ? 15 : 18, weight: .medium))
-                .frame(width: compact ? 28 : 34, height: compact ? 28 : 34)
-                .foregroundStyle(tint).background(tint.opacity(0.11), in: RoundedRectangle(cornerRadius: 8))
-            Button(action: open) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(provider).font(.headline)
+        let fold = (collapsed ? "展开 " : "收起 ") + provider + " · " + account
+        HStack(spacing: compact ? 5 : 6) {
+            Button { collapsed.toggle() } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: collapsed ? "chevron.right" : "chevron.down")
+                        .font(.caption2.weight(.semibold)).frame(width: 9).foregroundStyle(.secondary)
+                    Image(systemName: symbol).font(.system(size: compact ? 13 : 15, weight: .medium))
+                        .frame(width: compact ? 23 : 27, height: compact ? 23 : 27)
+                        .foregroundStyle(tint).background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).help(fold).accessibilityLabel(fold)
+            Button { if let open { open() } else { collapsed.toggle() } } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(provider).font(.callout.weight(.semibold)).lineLimit(1)
                     Text(account).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
-            }
-            .buttonStyle(.plain)
-            Spacer(minLength: 0)
+            }.buttonStyle(.plain).help(open == nil ? fold : "管理 " + account)
+            Spacer(minLength: 1)
             switcher()
-            if loading { ProgressView().controlSize(.mini) }
+            Text(result.rawValue).font(.caption2.weight(.medium)).foregroundStyle(statusTint)
+                .fixedSize().help(updated.map { "上次读取 " + $0.formatted(date: .abbreviated, time: .standard) } ?? result.rawValue)
+            if result == .loading { ProgressView().controlSize(.mini) }
             else {
                 Button(action: refresh) { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless).help("刷新 \(provider)").accessibilityLabel("刷新 \(provider)")
+                    .buttonStyle(.borderless).help("刷新 " + provider).accessibilityLabel("刷新 " + provider)
             }
         }
     }
@@ -220,7 +269,7 @@ private struct CardHeader<Switcher: View>: View {
 private struct CardSurface: ViewModifier {
     let compact: Bool
     func body(content: Content) -> some View {
-        content.padding(compact ? 10 : 13).frame(maxWidth: .infinity, alignment: .leading)
+        content.padding(compact ? 8 : 10).frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(nsColor: .controlBackgroundColor).opacity(0.72), in: RoundedRectangle(cornerRadius: 10))
             .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator, lineWidth: 0.5) }
     }
@@ -236,10 +285,11 @@ private struct CloudDashboardCard: View {
     let openWorker: (WorkerScript) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 7 : 10) {
+        let issue = (desk.current?.id == account.id ? desk.credentialProblem : nil) ?? model.error
+        CollapsibleCard(key: "workers." + account.id, compact: compact) { collapsed in
             CardHeader(provider: "Cloudflare", account: account.name, symbol: "cloud.fill", tint: .orange,
-                       compact: compact, loading: model.loading, open: open,
-                       refresh: { Task { await desk.refreshWorkers(for: account.id) } }) {
+                       compact: compact, collapsed: collapsed, result: model.refreshResult.displayed(loading: model.loading, error: issue),
+                       updated: model.lastUpdated, open: open, refresh: { Task { await desk.refreshWorkers(for: account.id) } }) {
                 if pins == nil && desk.profiles.count > 1 {
                     Menu {
                         ForEach(desk.profiles) { item in Button(item.name) { if account.id != item.id { desk.select(item) } } }
@@ -247,7 +297,8 @@ private struct CloudDashboardCard: View {
                     .dashboardAccountSwitcher()
                 }
             }
-            if let message = (desk.current?.id == account.id ? desk.credentialProblem : nil) ?? model.error {
+        } content: {
+            if let message = issue {
                 warningText(message, lastRead: model.lastUpdated)
             } else if model.lastUpdated == nil {
                 Text("正在读取 Worker…").snapshotDetail()
@@ -256,8 +307,12 @@ private struct CloudDashboardCard: View {
                 if pins == nil || pins?.contains(where: { $0.resourceID == nil }) == true {
                     HStack(spacing: 9) {
                         Text("\(model.workers.count) 个 Worker")
-                        Text("\(model.failureCount) 失败").foregroundStyle(model.failureCount > 0 ? Color.red : .secondary)
-                        Text("\(model.activeCount) 进行中")
+                        if model.hasBuildData {
+                            Text("\(model.failureCount) 失败").foregroundStyle(model.failureCount > 0 ? Color.red : .secondary)
+                            Text("\(model.activeCount) 进行中")
+                        } else if !model.workers.isEmpty && model.unreadableCount == 0 {
+                            Text("暂无构建记录").foregroundStyle(.secondary)
+                        }
                     }.font(.caption.monospacedDigit())
                     if model.unreadableCount > 0 { warningText("\(model.unreadableCount) 个构建状态未读到") }
                 }
@@ -285,7 +340,6 @@ private struct CloudDashboardCard: View {
                 }
             }
         }
-        .modifier(CardSurface(compact: compact))
         // The active account already has a refresh loop in Desk.
         .task(id: desk.current?.id == account.id ? nil : account.id) {
             guard desk.current?.id != account.id else { return }
@@ -308,22 +362,11 @@ private struct InventoryDashboardCard: View {
     let refresh: () async -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 7 : 10) {
-            HStack(spacing: 8) {
-                Image(systemName: kind.symbol).foregroundStyle(.orange)
-                    .frame(width: 28, height: 28)
-                    .background(Color.orange.opacity(0.11), in: RoundedRectangle(cornerRadius: 7))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(kind.title).font(.headline)
-                    Text(account.name).snapshotDetail()
-                }
-                Spacer()
-                if model.loading { ProgressView().controlSize(.mini) }
-                else {
-                    Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                        .buttonStyle(.borderless).accessibilityLabel("刷新 " + kind.title)
-                }
-            }
+        CollapsibleCard(key: "inventory." + kind.rawValue + "." + account.id, compact: compact) { collapsed in
+            CardHeader(provider: kind.title, account: account.name, symbol: kind.symbol, tint: .orange,
+                       compact: compact, collapsed: collapsed, result: model.refreshResult.displayed(loading: model.loading, error: model.error),
+                       updated: model.updated, open: nil, refresh: { Task { await refresh() } }) { EmptyView() }
+        } content: {
             if let error = model.error { warningText(error, lastRead: model.updated) }
             else if model.updated == nil { Text("正在读取资源…").snapshotDetail() }
             if model.updated != nil {
@@ -341,7 +384,6 @@ private struct InventoryDashboardCard: View {
                 }
             }
         }
-        .modifier(CardSurface(compact: compact))
         .task(id: ObjectIdentifier(model)) {
             while !Task.isCancelled {
                 if model.updated.map({ Date().timeIntervalSince($0) >= 55 }) ?? true { await refresh() }
@@ -357,6 +399,7 @@ private struct ServiceDashboardCard: View {
     let pins: [DashboardPin]?
     let compact: Bool
     let open: () -> Void
+    let openPulls: (GitHubPullMode, ServiceResource) -> Void
 
     private var tint: Color {
         switch profile.kind {
@@ -370,10 +413,11 @@ private struct ServiceDashboardCard: View {
     var body: some View {
         let snapshot = services.snapshots[profile.id]
         let resources = snapshot?.resources ?? []
-        VStack(alignment: .leading, spacing: compact ? 7 : 10) {
+        CollapsibleCard(key: "service." + profile.kind.rawValue + "." + profile.id, compact: compact) { collapsed in
             CardHeader(provider: profile.kind.title, account: profile.name, symbol: profile.kind.symbol, tint: tint,
-                       compact: compact, loading: snapshot?.loading == true, open: open,
-                       refresh: { Task { await services.refresh(profile.id) } }) {
+                       compact: compact, collapsed: collapsed,
+                       result: (snapshot?.refreshResult ?? .pending).displayed(loading: snapshot?.loading == true, error: snapshot?.error),
+                       updated: snapshot?.updated, open: open, refresh: { Task { await services.refresh(profile.id) } }) {
                 let peers = services.profiles.filter { $0.kind == profile.kind }
                 if pins == nil && peers.count > 1 {
                     Menu {
@@ -382,6 +426,7 @@ private struct ServiceDashboardCard: View {
                     .dashboardAccountSwitcher()
                 }
             }
+        } content: {
             if let error = snapshot?.error { warningText(error, lastRead: snapshot?.updated) }
             else if snapshot?.updated == nil { Text("正在读取资源…").snapshotDetail() }
             if snapshot?.updated != nil {
@@ -394,7 +439,7 @@ private struct ServiceDashboardCard: View {
                     if let resource = resources.first(where: { $0.id == id }) {
                         Divider()
                         if profile.kind == .github {
-                            GitHubRepositoryRow(services: services, connectionID: profile.id, repository: resource)
+                            GitHubRepositoryRow(services: services, connectionID: profile.id, repository: resource) { openPulls($0, resource) }
                         } else {
                             HStack(spacing: 5) {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -412,7 +457,6 @@ private struct ServiceDashboardCard: View {
                 }
             }
         }
-        .modifier(CardSurface(compact: compact))
         .task(id: profile.id) {
             if profile.kind == .github {
                 if services.snapshots[profile.id]?.updated.map({ Date().timeIntervalSince($0) >= 300 }) ?? true {

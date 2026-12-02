@@ -97,7 +97,7 @@ public struct ServiceCatalog: Sendable {
         }
     }
 
-    private func get(_ url: URL, authorization: String?, header: String = "Authorization") async throws -> Data {
+    func get(_ url: URL, authorization: String?, header: String = "Authorization") async throws -> Data {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(authorization, forHTTPHeaderField: header)
@@ -114,20 +114,8 @@ public struct ServiceCatalog: Sendable {
     public func neonBrowserProjects(organizationID: String, token: String) async throws -> [ServiceResource] {
         // The hosted MCP tool collects all pages unless a total limit is specified.
         let arguments = organizationID.isEmpty ? [:] : ["org_id": organizationID]
-        let url = URL(string: LoginProvider.neon.resource)!
-        let id = UUID().uuidString
-        let request = try MCPMessage.request(url: url, tool: "list_projects", arguments: arguments, token: token, id: id)
-        let (data, response) = try await session.data(for: request, delegate: NoRedirect())
-        guard let http = response as? HTTPURLResponse, http.url == url else { throw CFError("Neon MCP 响应无效。") }
-        guard (200..<300).contains(http.statusCode) else {
-            throw CFError("Neon MCP 返回 HTTP \(http.statusCode)，请检查授权范围或重新连接。")
-        }
-        let rpc = try MCPMessage.reply(data, http: http, id: id)
-        guard rpc["error"] == nil, let reply = rpc["result"] as? [String: Any], reply["isError"] as? Bool != true,
-              let content = reply["structuredContent"] as? [String: Any], let rows = content["data"] as? [[String: Any]] else {
-            throw CFError("无法读取 Neon 项目。若账号属于多个组织，请填写目标组织 ID 并重新验证。")
-        }
-        return try JSONDecoder().decode([NeonProject].self, from: JSONSerialization.data(withJSONObject: rows)).map(\.resource)
+        let rows: [NeonProject] = try await neonList(tool: "list_projects", arguments: arguments, token: token)
+        return rows.map(\.resource)
     }
 
     private func neonProjects(_ organizationID: String, apiKey: String) async throws -> [ServiceResource] {

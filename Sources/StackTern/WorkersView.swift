@@ -7,13 +7,16 @@ final class WorkersModel: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var loading = false
     @Published private(set) var lastUpdated: Date?
+    private(set) var refreshResult: DashboardRefresh = .pending
     @Published var selectedWorkerID: String?
+    private var lastCompleteOverview: WorkerOverview?
     private var builds: [String: WorkerBuild] = [:]
     private var issues: [String: String] = [:]
 
     var failureCount: Int { builds.values.filter { $0.state.isFailure }.count }
     var activeCount: Int { builds.values.filter { $0.state.isActive }.count }
     var unreadableCount: Int { issues.count }
+    var hasBuildData: Bool { !builds.isEmpty }
 
     func build(for worker: WorkerScript) -> WorkerBuild? {
         worker.tag.flatMap { builds[$0] }
@@ -32,6 +35,14 @@ final class WorkersModel: ObservableObject {
         do {
             let overview = try await client.workerOverview()
             try Task.checkCancellation()
+            if overview.issuesByName.isEmpty {
+                refreshResult = DashboardRefresh(sameAsPrevious: lastCompleteOverview.map {
+                    sameResources($0.scripts, overview.scripts) && $0.buildsByTag == overview.buildsByTag
+                })
+                lastCompleteOverview = overview
+            } else {
+                refreshResult = .partial
+            }
             builds = overview.buildsByTag
             issues = overview.issuesByName
             workers = overview.scripts.sorted { lhs, rhs in

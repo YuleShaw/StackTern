@@ -5,6 +5,7 @@ struct GitHubRepositoryRow: View {
     @ObservedObject var services: ExternalServices
     let connectionID: String
     let repository: ServiceResource
+    let openPulls: (GitHubPullMode) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -12,6 +13,11 @@ struct GitHubRepositoryRow: View {
                 Text(repository.name).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
                     .help(repository.name)
                 Spacer(minLength: 2)
+                Menu {
+                    Button("创建 PR…") { openPulls(.create) }
+                    Button("检查与合并 PR…") { openPulls(.merge) }
+                } label: { Label("PR", systemImage: "arrow.triangle.pull") }
+                .menuStyle(.borderlessButton).fixedSize().accessibilityLabel(repository.name + " 的 PR 操作")
                 if let url = repository.url {
                     Link(destination: url) { Image(systemName: "arrow.up.right.square") }
                         .accessibilityLabel("在 GitHub 打开 " + repository.name)

@@ -36,8 +36,8 @@ public enum WorkerBuildState: Equatable, Sendable {
     }
 }
 
-public struct WorkerBuild: Decodable, Sendable {
-    public struct Git: Decodable, Sendable {
+public struct WorkerBuild: Decodable, Equatable, Sendable {
+    public struct Git: Decodable, Equatable, Sendable {
         public let branch: String?
         public let commit: String?
         public let message: String?
@@ -51,7 +51,7 @@ public struct WorkerBuild: Decodable, Sendable {
         }
     }
 
-    public struct PullRequest: Decodable, Sendable {
+    public struct PullRequest: Decodable, Equatable, Sendable {
         public let url: String?
         enum CodingKeys: String, CodingKey { case url = "pull_request_url" }
     }
