@@ -50,12 +50,21 @@ struct Workspace: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 7) {
                     DeskMark()
-                    Text("EdgeDesk").font(.headline)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("EdgeDesk").font(.headline)
+                        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                            Text("版本 \(version)").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 9)
                 List(selection: selection) {
-                    ForEach(SectionTab.allCases, id: \.self) { tab in
-                        Label(tab.rawValue, systemImage: tab.icon).tag(tab)
+                    navigationItem(.home)
+                    navigationItem(.services)
+                    Section("Cloudflare") {
+                        navigationItem(.workers)
+                        navigationItem(.domains)
+                        navigationItem(.accounts)
                     }
                 }
                 .listStyle(.sidebar)
@@ -65,10 +74,12 @@ struct Workspace: View {
         } detail: {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
-                    Text(desk.section.rawValue).font(.title2.weight(.semibold))
+                    Text(desk.section == .home ? "工作台" : desk.section.rawValue).font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 8)
-                    if desk.current != nil {
+                    if desk.section == .services {
+                        Button("连接 Cloudflare") { desk.section = .accounts }
+                    } else if [.workers, .domains, .accounts].contains(desk.section), desk.current != nil {
                         AccountPicker(desk: desk)
                             .frame(maxWidth: 200).controlSize(.regular)
                     }
@@ -82,25 +93,40 @@ struct Workspace: View {
         .navigationSplitViewStyle(.balanced)
     }
 
+    private func navigationItem(_ tab: SectionTab) -> some View {
+        Label(tab.rawValue, systemImage: tab.icon).tag(tab)
+    }
+
     @ViewBuilder private var content: some View {
-        if desk.section == .accounts {
+        switch desk.section {
+        case .home:
+            DashboardView(desk: desk, store: desk.dashboard, services: desk.services, compact: false,
+                          manage: { desk.section = .home }, openWorkers: { desk.section = .workers },
+                          openServices: { desk.section = .services }, openWorker: { account, worker in
+                              desk.showWorker(worker, account: account)
+                          })
+        case .services:
+            ServiceAccountsView(services: desk.services)
+        case .accounts:
             AccountView(desk: desk)
-        } else if let client = desk.client {
-            Group {
-                if desk.section == .workers {
-                    WorkersView(model: desk.workers, client: client)
-                } else {
-                    DomainWorkspace(model: desk.workers, client: client)
+        case .workers, .domains:
+            if let client = desk.client {
+                Group {
+                    if desk.section == .workers {
+                        WorkersView(model: desk.workers, client: client)
+                    } else {
+                        DomainWorkspace(model: desk.workers, client: client)
+                    }
                 }
-            }
-            .id(ObjectIdentifier(desk.workers))
-        } else {
-            ContentUnavailableView {
-                Label("连接 Cloudflare 账号", systemImage: "person.crop.circle.badge.plus")
-            } description: {
-                Text("连接后即可查看\(desk.section.rawValue)。")
-            } actions: {
-                Button("连接账号") { desk.section = .accounts }.buttonStyle(.borderedProminent)
+                .id(ObjectIdentifier(desk.workers))
+            } else {
+                ContentUnavailableView {
+                    Label("连接 Cloudflare 账号", systemImage: "person.crop.circle.badge.plus")
+                } description: {
+                    Text("连接后即可查看\(desk.section.rawValue)。")
+                } actions: {
+                    Button("连接账号") { desk.section = .accounts }.buttonStyle(.borderedProminent)
+                }
             }
         }
     }

@@ -22,14 +22,15 @@ private struct CredentialError: LocalizedError {
     }
 }
 
-private enum Tokens {
-    static func query(_ account: String) -> [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: "local.edgedesk.cloudflare",
+enum Tokens {
+    static let cloudflare = "local.edgedesk.cloudflare"
+    private static func query(_ account: String, service: String) -> [CFString: Any] {
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: service,
          kSecAttrAccount: account, kSecAttrSynchronizable: false]
     }
 
-    static func data(_ account: String) throws -> Data {
-        var q = query(account)
+    static func data(_ account: String, service: String = cloudflare) throws -> Data {
+        var q = query(account, service: service)
         q[kSecReturnData] = true
         var item: CFTypeRef?
         let status = SecItemCopyMatching(q as CFDictionary, &item)
@@ -43,31 +44,35 @@ private enum Tokens {
         return text
     }
 
-    static func save(_ data: Data, for account: String, allowCreate: Bool = true) throws {
-        var q = query(account)
+    static func save(_ data: Data, for account: String, allowCreate: Bool = true, service: String = cloudflare) throws {
+        var q = query(account, service: service)
         var status = SecItemUpdate(q as CFDictionary, [kSecValueData: data] as CFDictionary)
         if status == errSecItemNotFound && allowCreate {
             q[kSecValueData] = data
             q[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-            q[kSecAttrLabel] = "EdgeDesk · Cloudflare API"
+            q[kSecAttrLabel] = service == cloudflare ? "EdgeDesk · Cloudflare API" : "EdgeDesk · 服务连接"
             status = SecItemAdd(q as CFDictionary, nil)
         }
         guard status == errSecSuccess else { throw CredentialError(status) }
     }
 
-    static func remove(_ account: String) throws {
-        let status = SecItemDelete(query(account) as CFDictionary)
+    static func remove(_ account: String, service: String = cloudflare) throws {
+        let status = SecItemDelete(query(account, service: service) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw CredentialError(status) }
     }
 }
 
 enum SectionTab: String, CaseIterable {
+    case home = "首页"
     case workers = "Workers"
     case domains = "域名管理"
-    case accounts = "账号"
+    case accounts = "Cloudflare 账号"
+    case services = "服务连接"
 
     var icon: String {
         switch self {
+        case .home: return "house"
+        case .services: return "square.stack.3d.up"
         case .workers: return "bolt.horizontal.circle"
         case .domains: return "globe"
         case .accounts: return "person.2"
@@ -82,7 +87,11 @@ final class Desk: ObservableObject {
     @Published private(set) var client: CFClient?
     @Published private(set) var workers = WorkersModel()
     @Published private(set) var credentialProblem: String?
-    @Published var section: SectionTab
+    let dashboard = DashboardStore()
+    let services = ExternalServices()
+    @Published var showingTrayWorkers = false
+    @Published var section: SectionTab = .home
+    private var modelsByAccount: [String: WorkersModel] = [:]
     private var refreshLoop: Task<Void, Never>?
     private var sessions: [String: BrowserSession] = [:]
 
@@ -90,34 +99,67 @@ final class Desk: ObservableObject {
         let savedAccounts: [Account] = (UserDefaults.standard.data(forKey: "accounts")
             .flatMap { try? JSONDecoder().decode([Account].self, from: $0) }) ?? []
         profiles = savedAccounts
-        section = savedAccounts.isEmpty ? .accounts : .workers
         let saved = UserDefaults.standard.string(forKey: "selectedAccount")
         if let account = profiles.first(where: { $0.id == saved }) ?? profiles.first { select(account) }
     }
 
+    private func connection(for account: Account) throws -> CFClient {
+        if let key = account.grantKey {
+            let session: BrowserSession
+            if let existing = sessions[key] { session = existing }
+            else {
+                let grant = try JSONDecoder().decode(CloudGrant.self, from: Tokens.data(key))
+                session = BrowserSession(grant: grant) { updated in
+                    try Tokens.save(JSONEncoder().encode(updated), for: key, allowCreate: false)
+                }
+                sessions[key] = session
+            }
+            return CFClient(accountID: account.id, gateway: CloudMCP(), allowsChanges: account.management == true) {
+                try await session.token()
+            }
+        } else {
+            return CFClient(accountID: account.id, token: try Tokens.load(account.id))
+        }
+    }
+
+    func workerModel(for accountID: String) -> WorkersModel {
+        if let model = modelsByAccount[accountID] { return model }
+        let model = WorkersModel()
+        modelsByAccount[accountID] = model
+        return model
+    }
+
+    func showWorker(_ worker: WorkerScript, account: Account) {
+        if current?.id != account.id { select(account) }
+        guard client != nil else { section = .accounts; return }
+        workers.selectedWorkerID = worker.id
+        section = .workers
+    }
+
+    func refreshWorkers(for accountID: String) async {
+        if current?.id == accountID, let client {
+            await workers.reload(client: client)
+            return
+        }
+        guard let account = profiles.first(where: { $0.id == accountID }) else { return }
+        let model = workerModel(for: accountID)
+        do {
+            let client = try connection(for: account)
+            await model.reload(client: client)
+        } catch {
+            model.reportCredentialError(error)
+        }
+    }
+
     func select(_ account: Account) {
         do {
-            let connection: CFClient
-            if let key = account.grantKey {
-                let session: BrowserSession
-                if let existing = sessions[key] { session = existing }
-                else {
-                    let grant = try JSONDecoder().decode(CloudGrant.self, from: Tokens.data(key))
-                    session = BrowserSession(grant: grant) { updated in
-                        try Tokens.save(JSONEncoder().encode(updated), for: key, allowCreate: false)
-                    }
-                    sessions[key] = session
-                }
-                connection = CFClient(accountID: account.id, gateway: CloudMCP(), allowsChanges: account.management == true) {
-                    try await session.token()
-                }
-            } else {
-                connection = CFClient(accountID: account.id, token: try Tokens.load(account.id))
-            }
+            let connection = try connection(for: account)
             activate(account, connection: connection)
         }
         catch {
+            modelsByAccount.removeValue(forKey: account.id)
             activate(account, connection: nil)
+            workers.reportCredentialError(error)
             credentialProblem = error.localizedDescription
             section = .accounts
         }
@@ -125,7 +167,7 @@ final class Desk: ObservableObject {
 
     private func activate(_ account: Account?, connection: CFClient?) {
         refreshLoop?.cancel()
-        let model = WorkersModel()
+        let model = account.map { workerModel(for: $0.id) } ?? WorkersModel()
         workers = model
         current = account
         credentialProblem = nil
@@ -154,6 +196,7 @@ final class Desk: ObservableObject {
         var updated = profiles.filter { $0.id != account.id }
         updated.append(account)
         try persist(updated.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
+        modelsByAccount.removeValue(forKey: account.id)
         activate(account, connection: connection)
         section = .workers
     }
@@ -172,6 +215,7 @@ final class Desk: ObservableObject {
         try Tokens.save(encoded, for: key)
         do { try persist(next.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) }
         catch { try? Tokens.remove(key); throw error }
+        for id in ids { modelsByAccount.removeValue(forKey: id) }
         let preferred = imported.first { $0.id == current?.id } ?? imported[0]
         select(preferred)
         if client != nil { section = .workers }
@@ -192,6 +236,7 @@ final class Desk: ObservableObject {
         let next = profiles.filter { $0.id != account.id }
         try releaseCredential(of: account, keeping: next)
         try persist(next)
+        modelsByAccount.removeValue(forKey: account.id)
         if current?.id == account.id {
             if let first = profiles.first { select(first) } else { activate(nil, connection: nil) }
         }

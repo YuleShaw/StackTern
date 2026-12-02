@@ -64,7 +64,7 @@ jobs:
           cat >> "$RUNNER_TEMP/upstream.md" <<'BODY'
 
           Cloudflare direct-tool names were regenerated from the pinned API contract.
-          Review WorkerWidget and FlareOps comparisons for applicable fixes. Port and verify selected fixes separately.
+          Review the linked reference projects for applicable fixes. Port and verify selected fixes separately.
           BODY
           if gh pr create --base "$BASE" --head "$branch" --title 'Review upstream changes' --body-file "$RUNNER_TEMP/upstream.md" > "$RUNNER_TEMP/pr-url" 2> "$RUNNER_TEMP/pr-error"; then
             cat "$RUNNER_TEMP/pr-url" >> "$GITHUB_STEP_SUMMARY"

@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parent
 LOCK = ROOT / "docs/upstream-lock.json"
 SWIFT = ROOT / "Sources/CloudCore/CloudMCPRoutes.swift"
 MCP = "cloudflare/mcp"
-REPOS = (MCP, "lloydhumphreys/cf-worker-widget", "waltzaround/flareops")
+REPOS = (MCP, "lloydhumphreys/cf-worker-widget", "waltzaround/flareops",
+         "gethomepage/homepage", "neon-solutions/neon-herdr")
 FORGE = "src/generated/forge-mcp"
 BATCH = "GET /accounts/{account_id}/builds/builds/latest"
 

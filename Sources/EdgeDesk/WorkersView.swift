@@ -21,6 +21,10 @@ final class WorkersModel: ObservableObject {
 
     func buildIssue(for worker: WorkerScript) -> String? { issues[worker.name] }
 
+    func reportCredentialError(_ error: Error) {
+        self.error = error.localizedDescription
+    }
+
     func reload(client: CFClient) async {
         guard !loading else { return }
         loading = true

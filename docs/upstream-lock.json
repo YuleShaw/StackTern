@@ -16,7 +16,9 @@
   },
   "revisions": {
     "cloudflare/mcp": "c98c95bb92e19b477255eb02dc7c67866ca64997",
+    "gethomepage/homepage": "936d5dfe6b2ecf73a2c33c14d1bdcdde52f8d7e6",
     "lloydhumphreys/cf-worker-widget": "acca3cfe268594c03488cadbdaefabb06bcd1cb2",
+    "neon-solutions/neon-herdr": "c64120977a5c9fe4c44f703509be70ca796a6db6",
     "waltzaround/flareops": "bf0cac4e2104a5ff5a5ec3eece7453a218e93793"
   }
 }

@@ -9,8 +9,6 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var status: NSStatusItem!
     private lazy var tray = TrayPanel(content: TrayView(desk: desk) { [weak self] tab in self?.showWindow(tab) })
     private var outsideClick: Any?
-    private var anchorRect: NSRect?
-    private var anchorScreen: NSScreen?
     private var workspace: NSWindow?
     private var modelChanges: AnyCancellable?
     private var selectionChanges: AnyCancellable?
@@ -39,10 +37,11 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.modelChanges = model.objectWillChange.sink { [weak self] in
                 DispatchQueue.main.async { self?.updateStatus() }
             }
-            DispatchQueue.main.async { self?.updateStatus(); self?.resizeTray() }
+            DispatchQueue.main.async { self?.updateStatus() }
         }
         updateStatus()
-        if desk.profiles.isEmpty || desk.credentialProblem != nil { showWindow(.accounts) }
+        if desk.credentialProblem != nil { showWindow(.accounts) }
+        else if desk.profiles.isEmpty && desk.services.profiles.isEmpty { showWindow(.home) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -71,10 +70,8 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
         guard let screen else { return }
-        anchorRect = anchor
-        anchorScreen = screen
-        tray.setFrame(TrayLayout.frame(anchor: anchor, visibleFrame: screen.visibleFrame,
-                                       connected: desk.client != nil), display: true)
+        desk.showingTrayWorkers = false
+        tray.setFrame(TrayLayout.frame(anchor: anchor, visibleFrame: screen.visibleFrame), display: true)
         tray.makeKeyAndOrderFront(nil)
         status.button?.highlight(true)
         outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
@@ -82,18 +79,10 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    private func resizeTray() {
-        guard tray.isVisible, let anchorScreen, let anchorRect else { return }
-        tray.setFrame(TrayLayout.frame(anchor: anchorRect, visibleFrame: anchorScreen.visibleFrame,
-                                       connected: desk.client != nil), display: true)
-    }
-
     @objc private func closeTray() {
         if let outsideClick { NSEvent.removeMonitor(outsideClick); self.outsideClick = nil }
         tray.orderOut(nil)
         status.button?.highlight(false)
-        anchorRect = nil
-        anchorScreen = nil
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -121,7 +110,7 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func showWindow(_ tab: SectionTab) {
         closeTray()
-        desk.section = desk.profiles.isEmpty ? .accounts : tab
+        desk.section = tab
         if workspace == nil {
             let view = NSHostingController(rootView: Workspace(desk: desk))
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 910, height: 610),

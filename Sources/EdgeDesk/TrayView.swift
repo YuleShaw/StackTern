@@ -11,17 +11,34 @@ struct TrayView: View {
                 DeskMark()
                 Text("EdgeDesk").font(.headline).fixedSize()
                 Spacer(minLength: 6)
-                if desk.current != nil {
+                if desk.showingTrayWorkers, desk.current != nil {
                     AccountPicker(desk: desk)
                         .menuStyle(.borderlessButton)
                         .lineLimit(1).truncationMode(.tail)
                         .frame(maxWidth: 168, alignment: .trailing)
                         .help(desk.current?.name ?? "切换账号")
                 }
+                if desk.showingTrayWorkers {
+                    Button { desk.showingTrayWorkers = false } label: {
+                        Image(systemName: "house")
+                    }.buttonStyle(.borderless).help("返回首页").accessibilityLabel("返回首页")
+                } else {
+                    Button { desk.showingTrayWorkers = true } label: {
+                        Label("Workers", systemImage: SectionTab.workers.icon)
+                    }.buttonStyle(.borderless)
+                    .help("查看 Cloudflare Workers")
+                }
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
             Divider()
-            if let client = desk.client {
+            if !desk.showingTrayWorkers {
+                DashboardView(desk: desk, store: desk.dashboard, services: desk.services, compact: true,
+                              manage: { open(.home) }, openWorkers: { desk.showingTrayWorkers = true },
+                              openServices: { open(.services) }, openWorker: { account, worker in
+                                  desk.showWorker(worker, account: account)
+                                  open(desk.section)
+                              })
+            } else if let client = desk.client {
                 TrayBuilds(model: desk.workers, client: client) { worker in
                     desk.workers.selectedWorkerID = worker.id
                     open(.workers)
@@ -41,17 +58,17 @@ struct TrayView: View {
             }
             Divider()
             HStack(spacing: 12) {
-                Button { open(.workers) } label: {
+                Button { open(desk.showingTrayWorkers ? .workers : .home) } label: {
                     Label("管理窗口", systemImage: "macwindow")
                 }
                 Button { open(.domains) } label: {
                     Label("域名", systemImage: "globe")
                 }.disabled(desk.client == nil)
                 Spacer(minLength: 2)
-                Button { open(.accounts) } label: {
-                    Image(systemName: "person.crop.circle")
+                Button { open(.services) } label: {
+                    Image(systemName: "square.stack.3d.up")
                 }
-                .help("账号管理（⌘,）").accessibilityLabel("账号管理").keyboardShortcut(",")
+                .help("服务连接（⌘,）").accessibilityLabel("服务连接").keyboardShortcut(",")
                 Button { NSApp.terminate(nil) } label: {
                     Image(systemName: "power")
                 }

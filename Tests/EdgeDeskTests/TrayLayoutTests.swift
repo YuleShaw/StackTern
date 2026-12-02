@@ -14,13 +14,11 @@ struct TrayLayoutTests {
         for screen in screens {
             for x in [screen.minX, screen.midX, screen.maxX - 24] {
                 let icon = NSRect(x: x, y: screen.maxY, width: 24, height: 24)
-                for connected in [false, true] {
-                    let panel = TrayLayout.frame(anchor: icon, visibleFrame: screen, connected: connected)
-                    #expect(screen.insetBy(dx: 6, dy: 6).contains(panel))
-                    #expect(panel.maxY <= icon.minY)
-                    #expect(panel.width == min(396, screen.width - 12))
-                    #expect(panel.height == min(connected ? 504 : 228, screen.height - 12))
-                }
+                let panel = TrayLayout.frame(anchor: icon, visibleFrame: screen)
+                #expect(screen.insetBy(dx: 6, dy: 6).contains(panel))
+                #expect(panel.maxY <= icon.minY)
+                #expect(panel.width == min(396, screen.width - 12))
+                #expect(panel.height == min(504, screen.height - 12))
             }
         }
     }
@@ -28,11 +26,9 @@ struct TrayLayoutTests {
     @Test func reopeningAndLoadingKeepTheSameTopEdgeWithAutoHiddenMenuBar() {
         let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
         let revealedIcon = CGRect(x: 1060, y: 876, width: 24, height: 24)
-        let empty = TrayLayout.frame(anchor: revealedIcon, visibleFrame: screen, connected: false)
-        let loaded = TrayLayout.frame(anchor: revealedIcon, visibleFrame: screen, connected: true)
-        #expect(loaded.maxY == empty.maxY)
+        let loaded = TrayLayout.frame(anchor: revealedIcon, visibleFrame: screen)
         #expect(loaded.maxY == 871)
         #expect(loaded.midX == revealedIcon.midX)
-        #expect(loaded == TrayLayout.frame(anchor: revealedIcon, visibleFrame: screen, connected: true))
+        #expect(loaded == TrayLayout.frame(anchor: revealedIcon, visibleFrame: screen))
     }
 }

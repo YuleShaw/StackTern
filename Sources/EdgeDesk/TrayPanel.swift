@@ -3,12 +3,12 @@ import SwiftUI
 
 enum TrayLayout {
     // Both arguments use AppKit's global screen coordinates, measured in points.
-    static func frame(anchor: NSRect, visibleFrame: NSRect, connected: Bool) -> NSRect {
+    static func frame(anchor: NSRect, visibleFrame: NSRect) -> NSRect {
         let safe = visibleFrame.insetBy(dx: 6, dy: 6)
         let belowIcon = anchor.minY - 5
         let top = belowIcon <= safe.minY ? safe.maxY : min(safe.maxY, belowIcon)
         let width = min(396, safe.width)
-        let height = min(connected ? 504 : 228, top - safe.minY)
+        let height = min(504, top - safe.minY)
         let left = min(max((anchor.midX - width / 2).rounded(), safe.minX), safe.maxX - width)
         return NSRect(x: left, y: top - height, width: width, height: height)
     }
