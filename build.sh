@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 project="$(cd "$(dirname "$0")" && pwd)"
-scratch="${EDGEDESK_BUILD_DIR:-$project/.build}"
+scratch="${STACKTERN_BUILD_DIR:-${EDGEDESK_BUILD_DIR:-$project/.build}}"
 developer="$(xcode-select -p)"
 sdk="$(xcrun --sdk macosx --show-sdk-path)"
 args=(--package-path "$project" --scratch-path "$scratch")
@@ -25,7 +25,7 @@ if [[ "${1:-}" == "--test" ]]; then
     exec swift test "${args[@]}"
 fi
 
-destination="${1:-$project/dist/EdgeDesk.app}"
+destination="${1:-$project/dist/StackTern.app}"
 if [[ "$destination" != *.app ]]; then
     echo '输出目录应以 .app 结尾' >&2
     exit 2
@@ -41,10 +41,11 @@ args+=(-Xswiftc -file-prefix-map -Xswiftc "$project=." -Xswiftc -debug-prefix-ma
 swift build "${args[@]}" -c release
 bin="$(swift build "${args[@]}" -c release --show-bin-path)"
 mkdir -p "$destination/Contents/MacOS" "$destination/Contents/Resources"
-install -m 755 "$bin/EdgeDesk" "$destination/Contents/MacOS/EdgeDesk"
-strip -S "$destination/Contents/MacOS/EdgeDesk"
+install -m 755 "$bin/StackTern" "$destination/Contents/MacOS/StackTern"
+strip -S "$destination/Contents/MacOS/StackTern"
 install -m 644 "$project/Resources/Info.plist" "$destination/Contents/Info.plist"
-install -m 644 "$project/Resources/EdgeDesk.icns" "$destination/Contents/Resources/EdgeDesk.icns"
+install -m 644 "$project/Resources/StackTern.icns" "$destination/Contents/Resources/StackTern.icns"
+install -m 644 "$project/Resources/TernTemplate.png" "$destination/Contents/Resources/TernTemplate.png"
 codesign --force --sign - "$destination"
 codesign --verify --strict "$destination"
 echo "$destination"

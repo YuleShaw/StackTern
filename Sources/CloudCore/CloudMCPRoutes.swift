@@ -3,6 +3,7 @@ extension CloudMCP {
     static let routes: [(method: String, template: String, tool: String)] = [
         ("GET", "accounts", "accounts_list"),
         ("GET", "accounts/:account_id/builds/workers/:external_script_id/builds", "builds_list"),
+        ("GET", "accounts/:account_id/r2/buckets", "r2_buckets_list"),
         ("GET", "accounts/:account_id/workers/domains", "workers_domains_list"),
         ("GET", "accounts/:account_id/workers/scripts", "workers_legacy_scripts_list"),
         ("GET", "accounts/:account_id/workers/scripts/:script_name/deployments", "workers_deployments_list"),

@@ -4,9 +4,16 @@ import SwiftUI
 
 @main
 @MainActor
-final class EdgeDeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class StackTernApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private lazy var desk = Desk()
     private var status: NSStatusItem!
+    private lazy var menuMark: NSImage? = {
+        let image = Bundle.main.image(forResource: "TernTemplate")
+            ?? NSImage(systemSymbolName: "bird.fill", accessibilityDescription: "StackTern")
+        image?.size = NSSize(width: 19, height: 19)
+        image?.isTemplate = true
+        return image
+    }()
     private lazy var tray = TrayPanel(content: TrayView(desk: desk) { [weak self] tab in self?.showWindow(tab) })
     private var outsideClick: Any?
     private var workspace: NSWindow?
@@ -16,7 +23,7 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        let delegate = EdgeDeskApp()
+        let delegate = StackTernApp()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
     }
@@ -40,7 +47,7 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             DispatchQueue.main.async { self?.updateStatus() }
         }
         updateStatus()
-        if desk.credentialProblem != nil { showWindow(.accounts) }
+        if desk.credentialProblem != nil { showWindow(.services) }
         else if desk.profiles.isEmpty && desk.services.profiles.isEmpty { showWindow(.home) }
     }
 
@@ -91,21 +98,20 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func updateStatus() {
         let model = desk.workers
-        let icon: String
-        if desk.credentialProblem != nil || model.error != nil || model.unreadableCount > 0 { icon = "exclamationmark.icloud" }
-        else if model.failureCount > 0 { icon = "xmark.icloud" }
-        else if model.activeCount > 0 { icon = "arrow.triangle.2.circlepath.icloud" }
-        else { icon = "cloud" }
         let button = status.button
-        let image = NSImage(systemSymbolName: icon, accessibilityDescription: "EdgeDesk")
-            ?? NSImage(systemSymbolName: "cloud", accessibilityDescription: "EdgeDesk")
-        image?.isTemplate = true
-        button?.image = image
-        button?.title = model.failureCount > 0 ? " \(model.failureCount)" : ""
-        button?.toolTip = ["EdgeDesk", desk.current?.name, model.error ?? desk.credentialProblem,
+        button?.image = menuMark
+        var indicators: [String] = []
+        if desk.credentialProblem != nil || model.error != nil || model.unreadableCount > 0 {
+            indicators.append("!")
+        } else if model.activeCount > 0 {
+            indicators.append("↻")
+        }
+        if model.failureCount > 0 { indicators.append(String(model.failureCount)) }
+        button?.title = indicators.isEmpty ? "" : " " + indicators.joined(separator: " ")
+        button?.toolTip = ["StackTern", desk.current?.name, model.error ?? desk.credentialProblem,
                            model.lastUpdated.map { _ in "\(model.failureCount) 个构建失败，\(model.activeCount) 个进行中，\(model.unreadableCount) 个状态读取失败" }]
             .compactMap { $0 }.joined(separator: " · ")
-        button?.setAccessibilityLabel("EdgeDesk")
+        button?.setAccessibilityLabel("StackTern")
     }
 
     private func showWindow(_ tab: SectionTab) {
@@ -116,7 +122,7 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 910, height: 610),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable],
                                   backing: .buffered, defer: false)
-            window.title = "EdgeDesk"
+            window.title = "StackTern"
             window.delegate = self
             window.contentViewController = view
             window.setContentSize(NSSize(width: 910, height: 610))
@@ -135,8 +141,8 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func configureMenus() {
         let main = NSMenu()
         let application = NSMenu()
-        application.addItem(withTitle: "退出 EdgeDesk", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let item = main.addItem(withTitle: "EdgeDesk", action: nil, keyEquivalent: "")
+        application.addItem(withTitle: "退出 StackTern", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let item = main.addItem(withTitle: "StackTern", action: nil, keyEquivalent: "")
         item.submenu = application
         let edit = NSMenu(title: "编辑")
         for (title, action, key) in [("剪切", "cut:", "x"), ("复制", "copy:", "c"),

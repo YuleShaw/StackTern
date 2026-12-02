@@ -3,6 +3,7 @@
     "GET /accounts": "77194ae3b3fbcaa5c56d1de289c69b9c577cad6dfb8cee4c0e4b21dd700c9921",
     "GET /accounts/{account_id}/builds/builds/latest": "ec8915696a83398e52de17fa6261a6b2f8e015ebf86ca1348febbd0a8046d581",
     "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds": "439e05075db86166050934c9194f80418eb8dbff0debda1b442cd9ea1225c657",
+    "GET /accounts/{account_id}/r2/buckets": "2c403c020bce2c43ee44e32cb1b0b3171448408e846594cff86f4c7837bdc4b9",
     "GET /accounts/{account_id}/workers/domains": "bafe89572e3a97d337510da0bdc5f8fdf3ab7a884535494c7dcd30886c6d3589",
     "GET /accounts/{account_id}/workers/scripts": "9c87ecbd7a1b5f5b767c08851919b76aff25a152d60a3e2f95c50465c40088a7",
     "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments": "b8cd40f2d2c041e164cd1ffb4fd2e89edc1ae7b7d4f770c4b079fe9b58d6e413",

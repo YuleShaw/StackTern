@@ -2,13 +2,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "EdgeDesk",
+    name: "StackTern",
     platforms: [.macOS(.v14)],
-    products: [.executable(name: "EdgeDesk", targets: ["EdgeDesk"])],
+    products: [.executable(name: "StackTern", targets: ["StackTern"])],
     targets: [
         .target(name: "CloudCore"),
-        .executableTarget(name: "EdgeDesk", dependencies: ["CloudCore"]),
+        .executableTarget(name: "StackTern", dependencies: ["CloudCore"]),
         .testTarget(name: "CloudCoreTests", dependencies: ["CloudCore"]),
-        .testTarget(name: "EdgeDeskTests", dependencies: ["EdgeDesk"])
+        .testTarget(name: "StackTernTests", dependencies: ["StackTern"])
     ]
 )

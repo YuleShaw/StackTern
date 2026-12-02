@@ -56,6 +56,17 @@ private final class MCPFixture: URLProtocol {
             asError = true
         } else if token == "Bearer clipped" {
             payload["result"] = ["--- TRUNCATED --- 12,345 more items"]
+        } else if tool == "r2_buckets_list" {
+            let query = args["query"] as? [String: Any]
+            guard (args["path"] as? [String: String])?["account_id"] == "alpha",
+                  (args["headers"] as? [String: String])?["cf-r2-jurisdiction"] == "eu",
+                  query?["per_page"] as? Int == 100 else {
+                client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+                return
+            }
+            let first = query?["cursor"] == nil
+            payload["result_info"] = first ? ["total_count": 2, "cursor": "next"] as [String: Any] : ["total_count": 2]
+            payload["result"] = ["buckets": [["name": first ? "alpha-bucket" : "beta-bucket"]]]
         } else if tool == toolName("GET", "accounts") {
             let page = (args["query"] as? [String: Int])?["page"]
             payload["result_info"] = ["total_pages": 2]
@@ -97,6 +108,20 @@ struct CloudMCPTests {
         #expect(records.last?.name == "example-worker-1499")
     }
 
+    @Test func readOnlyGrantPointsToAccountPermissionSettingsBeforeRequestingCredentials() async {
+        let client = CFClient(accountID: "alpha", gateway: mcp, allowsChanges: false) {
+            Issue.record("Read-only domain changes should be rejected locally.")
+            return "fixture"
+        }
+        do {
+            let _: DNSZone = try await client.send("POST", ["zones"], body: ["name": "example.test"])
+            Issue.record("Read-only grant accepted a domain change.")
+        } catch {
+            #expect(error.localizedDescription.contains("服务连接"))
+            #expect(error.localizedDescription.contains("管理域名"))
+        }
+    }
+
     @Test func operationsUseTypedForgeArgumentsAndExactToolNames() async throws {
         let examples = [
             ("GET", "accounts/alpha/workers/scripts", "accounts/:account_id/workers/scripts"),
@@ -131,6 +156,12 @@ struct CloudMCPTests {
                 #expect(args["path"] as? [String: String] == ["zone_id":"z", "dns_record_id":"record"])
             }
         }
+    }
+
+    @Test func r2OAuthUsesAccountJurisdictionAndCursor() async throws {
+        let client = CFClient(accountID: "alpha", gateway: mcp, allowsChanges: false) { "fixture" }
+        let buckets = try await client.r2Buckets(in: .eu)
+        #expect(buckets.map(\.name) == ["alpha-bucket", "beta-bucket"])
     }
 
     @Test func latestBuildsUsesAnUntruncatedReadOnlyCall() async throws {

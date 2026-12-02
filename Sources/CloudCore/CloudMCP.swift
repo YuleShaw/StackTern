@@ -7,14 +7,13 @@ public struct CloudAccount: Codable, Identifiable, Hashable, Sendable {
 
 public struct CloudMCP: Sendable {
     private let session: URLSession
-    private static let version = "2026-07-28"
     private static let direct = URL(string: "https://mcp.cloudflare.com/mcp?codemode=false")!
     private static let codeMode = URL(string: "https://mcp.cloudflare.com/mcp")!
 
     public init(session: URLSession = CFClient.transport) { self.session = session }
 
     public func request(accountID: String, method: String, path: [String], query: [URLQueryItem],
-                        body: Data?, token: String) async throws -> (Data, HTTPURLResponse) {
+                        body: Data?, token: String, r2Jurisdiction: R2Jurisdiction? = nil) async throws -> (Data, HTTPURLResponse) {
         if path.first == "accounts", path.count > 1, path[1] != accountID {
             throw CFError("请求的资源不属于当前选择的账号。")
         }
@@ -39,6 +38,7 @@ public struct CloudMCP: Sendable {
                 parameters[String(key.dropFirst())] = value
             }
             if !parameters.isEmpty { args["path"] = parameters }
+            if let r2Jurisdiction { args["headers"] = ["cf-r2-jurisdiction": r2Jurisdiction.rawValue] }
             if !query.isEmpty {
                 var values: [String: Any] = [:]
                 for item in query {
@@ -87,24 +87,7 @@ public struct CloudMCP: Sendable {
 
     private func call(_ url: URL, tool: String, arguments: [String: Any], token: String) async throws -> (Data, HTTPURLResponse) {
         let id = UUID().uuidString
-        let meta: [String: Any] = [
-            "io.modelcontextprotocol/protocolVersion": Self.version,
-            "io.modelcontextprotocol/clientInfo": ["name": "EdgeDesk", "version": "1"],
-            "io.modelcontextprotocol/clientCapabilities": [:] as [String: String]
-        ]
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 45)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
-        request.setValue(Self.version, forHTTPHeaderField: "MCP-Protocol-Version")
-        request.setValue("tools/call", forHTTPHeaderField: "Mcp-Method")
-        request.setValue(tool, forHTTPHeaderField: "Mcp-Name")
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "jsonrpc": "2.0", "id": id, "method": "tools/call",
-            "params": ["name": tool, "arguments": arguments, "_meta": meta] as [String: Any]
-        ] as [String: Any])
-
+        let request = try MCPMessage.request(url: url, tool: tool, arguments: arguments, token: token, id: id)
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw CFError("未收到 Cloudflare MCP HTTP 响应。") }
         guard (200..<300).contains(http.statusCode) else {
@@ -121,7 +104,7 @@ public struct CloudMCP: Sendable {
             return (try failureData(detail, token: token), http)
         }
 
-        let rpc = try reply(data, http: http, id: id)
+        let rpc = try MCPMessage.reply(data, http: http, id: id)
         if let error = rpc["error"] as? [String: Any] {
             let reason = error["message"] as? String ?? "未提供错误说明"
             throw CFError("Cloudflare MCP 协议错误 · " + safeMessage(reason, token: token))
@@ -149,28 +132,6 @@ public struct CloudMCP: Sendable {
             throw CFError("无法解析 Cloudflare MCP 返回的资源数据。")
         }
         return (body, http)
-    }
-
-    private func reply(_ data: Data, http: HTTPURLResponse, id: String) throws -> [String: Any] {
-        let packets: [Data]
-        if http.mimeType == "text/event-stream" {
-            let events = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\r\n", with: "\n")
-            packets = events.components(separatedBy: "\n\n").compactMap { event in
-                let lines = event.components(separatedBy: "\n").compactMap { line -> String? in
-                    guard line.hasPrefix("data:") else { return nil }
-                    let value = line.dropFirst(5)
-                    return String(value.first == " " ? value.dropFirst() : value)
-                }
-                return lines.isEmpty ? nil : Data(lines.joined(separator: "\n").utf8)
-            }
-        } else {
-            packets = [data]
-        }
-        for packet in packets {
-            if let value = (try? JSONSerialization.jsonObject(with: packet)) as? [String: Any],
-               value["jsonrpc"] as? String == "2.0", value["id"] as? String == id { return value }
-        }
-        throw CFError("Cloudflare MCP 响应无法解析，或未包含本次请求的结果。")
     }
 
     private func safeMessage(_ text: String, token: String) -> String {

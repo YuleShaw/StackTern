@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import EdgeDesk
+@testable import StackTern
 
 struct TrayLayoutTests {
     @Test func panelFitsScreensAndMenuBarEdges() {

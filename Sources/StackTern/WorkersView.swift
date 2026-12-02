@@ -97,6 +97,17 @@ private func workerDate(_ raw: String) -> String {
     return date?.formatted(date: .abbreviated, time: .standard) ?? raw
 }
 
+extension WorkerBuild {
+    var summaryLine: String {
+        var parts: [String] = []
+        if git?.trigger == "pull_request" || pullRequest?.url != nil { parts.append("PR") }
+        if let branch = git?.branch, !branch.isEmpty { parts.append(branch) }
+        if let commit = git?.commit, !commit.isEmpty { parts.append(String(commit.prefix(7))) }
+        if let raw = createdOn, !raw.isEmpty { parts.append(workerDate(raw)) }
+        return parts.joined(separator: "  ·  ")
+    }
+}
+
 struct WorkersView: View {
     @ObservedObject var model: WorkersModel
     let client: CFClient
@@ -170,7 +181,7 @@ struct WorkersView: View {
                                 Text(worker.name).font(.body.weight(.semibold))
                                     .lineLimit(1).truncationMode(.middle)
                                 if let build {
-                                    let summary = buildSummary(build)
+                                    let summary = build.summaryLine
                                     if !summary.isEmpty {
                                         Text(summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                     }
@@ -212,14 +223,7 @@ struct WorkersView: View {
         return model.workers.isEmpty ? "此账号没有可见的 Worker" : "没有匹配的 Worker"
     }
 
-    private func buildSummary(_ build: WorkerBuild) -> String {
-        var parts: [String] = []
-        if build.git?.trigger == "pull_request" || build.pullRequest?.url != nil { parts.append("PR") }
-        if let branch = build.git?.branch { parts.append(branch) }
-        if let commit = build.git?.commit { parts.append(String(commit.prefix(7))) }
-        if let raw = build.createdOn { parts.append(workerDate(raw)) }
-        return parts.joined(separator: "  ·  ")
-    }
+
 }
 
 // A persistent native search field works in an AppKit-hosted management window, including its clear button and Escape handling.

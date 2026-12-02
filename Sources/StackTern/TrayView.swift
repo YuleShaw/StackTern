@@ -9,7 +9,7 @@ struct TrayView: View {
         VStack(spacing: 0) {
             HStack(spacing: 9) {
                 DeskMark()
-                Text("EdgeDesk").font(.headline).fixedSize()
+                Text("StackTern").font(.headline).fixedSize()
                 Spacer(minLength: 6)
                 if desk.showingTrayWorkers, desk.current != nil {
                     AccountPicker(desk: desk)
@@ -50,7 +50,7 @@ struct TrayView: View {
                         .font(.callout).foregroundStyle(.secondary)
                         .lineLimit(2).multilineTextAlignment(.center)
                         .help(desk.credentialProblem ?? "")
-                    Button("连接账号") { open(.accounts) }
+                    Button("连接账号") { open(.services) }
                         .buttonStyle(.borderedProminent).controlSize(.regular)
                 }
                 .padding(.horizontal, 16)
@@ -72,7 +72,7 @@ struct TrayView: View {
                 Button { NSApp.terminate(nil) } label: {
                     Image(systemName: "power")
                 }
-                .help("退出 EdgeDesk").accessibilityLabel("退出 EdgeDesk")
+                .help("退出 StackTern").accessibilityLabel("退出 StackTern")
             }
             .font(.callout).buttonStyle(.borderless).controlSize(.small)
             .padding(.horizontal, 14).padding(.vertical, 10)
@@ -225,8 +225,7 @@ private struct TrayBuilds: View {
     private func row(_ worker: WorkerScript) -> some View {
         let build = model.build(for: worker)
         let issue = model.buildIssue(for: worker)
-        let info = [build?.git?.branch, build?.git?.commit.map { String($0.prefix(7)) }]
-            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        let info = build?.summaryLine ?? ""
         return Button { show(worker) } label: {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {

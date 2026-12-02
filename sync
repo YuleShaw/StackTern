@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh EdgeDesk's Cloudflare tool names and reference revisions using Git and Python 3."""
+"""Refresh StackTern's Cloudflare tool names and reference revisions using Git and Python 3."""
 import argparse
 import concurrent.futures
 import hashlib
@@ -120,7 +120,7 @@ def main():
     for repo in REPOS:
         if previous[repo] != revisions[repo]:
             print(f"- {repo} · https://github.com/{repo}/compare/{previous[repo]}...{revisions[repo]}")
-    with tempfile.TemporaryDirectory(prefix="edgedesk-upstream-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="stacktern-upstream-") as tmp:
         git("init", "--quiet", "--bare", tmp)
         git("fetch", "--quiet", "--no-tags", "--depth=1", "https://github.com/cloudflare/mcp.git", revision, cwd=tmp)
         hashes, names = read_contracts(tmp, revision, lock["contracts"])

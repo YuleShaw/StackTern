@@ -38,8 +38,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          codesign --verify --strict --deep EdgeDesk.app
-          ditto -c -k --keepParent --norsrc EdgeDesk.app EdgeDesk-macOS-arm64.zip
-          shasum -a 256 EdgeDesk-macOS-arm64.zip > SHA256SUMS.txt
+          codesign --verify --strict --deep StackTern.app
+          ditto -c -k --keepParent --norsrc StackTern.app StackTern-macOS-arm64.zip
+          shasum -a 256 StackTern-macOS-arm64.zip > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "EdgeDesk $GITHUB_REF_NAME" --generate-notes EdgeDesk-macOS-arm64.zip SHA256SUMS.txt
+            --title "StackTern $GITHUB_REF_NAME" --generate-notes StackTern-macOS-arm64.zip SHA256SUMS.txt

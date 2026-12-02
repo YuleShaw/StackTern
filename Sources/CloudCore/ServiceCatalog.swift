@@ -2,7 +2,7 @@ import Foundation
 import CoreFoundation
 
 public enum ServiceKind: String, Codable, CaseIterable, Sendable {
-    case neon, upstash, custom
+    case neon, upstash, github, custom
 }
 
 public struct ServiceConfig: Codable, Equatable, Sendable {
@@ -31,17 +31,22 @@ public struct ServiceResource: Identifiable, Equatable, Sendable {
     public let name: String
     public let detail: String
     public let url: URL?
+    public let defaultBranch: String?
+    public let pushedAt: Date?
 
-    public init(id: String, name: String, detail: String, url: URL? = nil) {
+    public init(id: String, name: String, detail: String, url: URL? = nil,
+                defaultBranch: String? = nil, pushedAt: Date? = nil) {
         self.id = id
         self.name = name
         self.detail = detail
         self.url = url
+        self.defaultBranch = defaultBranch
+        self.pushedAt = pushedAt
     }
 }
 
 public struct ServiceCatalog: Sendable {
-    private let session: URLSession
+    let session: URLSession
 
     private static let transport: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -68,6 +73,8 @@ public struct ServiceCatalog: Sendable {
             let login = Data("\(config.email):\(apiKey)".utf8).base64EncodedString()
             let data = try await get(URL(string: "https://api.upstash.com/v2/redis/databases")!, authorization: "Basic " + login)
             return try JSONDecoder().decode([RedisDatabase].self, from: data).map(\.resource)
+        case .github:
+            return try await githubRepositories(apiKey: apiKey)
         case .custom:
             let url = try Self.customURL(config.endpoint)
             guard !config.namePath.isEmpty else { throw CFError("请填写用于显示资源名称的 JSON 字段。") }
@@ -102,6 +109,25 @@ public struct ServiceCatalog: Sendable {
         case 401, 403: throw CFError("HTTP \(http.statusCode) · 请检查账号、API Key 和资源读取权限。")
         default: throw CFError("服务返回 HTTP \(http.statusCode)。")
         }
+    }
+
+    public func neonBrowserProjects(organizationID: String, token: String) async throws -> [ServiceResource] {
+        // The hosted MCP tool collects all pages unless a total limit is specified.
+        let arguments = organizationID.isEmpty ? [:] : ["org_id": organizationID]
+        let url = URL(string: LoginProvider.neon.resource)!
+        let id = UUID().uuidString
+        let request = try MCPMessage.request(url: url, tool: "list_projects", arguments: arguments, token: token, id: id)
+        let (data, response) = try await session.data(for: request, delegate: NoRedirect())
+        guard let http = response as? HTTPURLResponse, http.url == url else { throw CFError("Neon MCP 响应无效。") }
+        guard (200..<300).contains(http.statusCode) else {
+            throw CFError("Neon MCP 返回 HTTP \(http.statusCode)，请检查授权范围或重新连接。")
+        }
+        let rpc = try MCPMessage.reply(data, http: http, id: id)
+        guard rpc["error"] == nil, let reply = rpc["result"] as? [String: Any], reply["isError"] as? Bool != true,
+              let content = reply["structuredContent"] as? [String: Any], let rows = content["data"] as? [[String: Any]] else {
+            throw CFError("无法读取 Neon 项目。若账号属于多个组织，请填写目标组织 ID 并重新验证。")
+        }
+        return try JSONDecoder().decode([NeonProject].self, from: JSONSerialization.data(withJSONObject: rows)).map(\.resource)
     }
 
     private func neonProjects(_ organizationID: String, apiKey: String) async throws -> [ServiceResource] {
@@ -193,7 +219,7 @@ private struct NeonProject: Decodable {
 }
 
 // Only decode display metadata. The platform's response can also include database credentials.
-private struct RedisDatabase: Decodable {
+struct RedisDatabase: Decodable {
     let database_id, database_name: String
     let state, primary_region, region, database_type: String?
 

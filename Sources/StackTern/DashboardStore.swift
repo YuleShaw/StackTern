@@ -4,6 +4,7 @@ import SwiftUI
 enum DashboardSource: Hashable, Codable {
     case cloudflare(String)
     case service(String)
+    case inventory(String, CFInventoryKind)
 }
 
 struct DashboardPin: Hashable, Codable {
@@ -17,22 +18,27 @@ struct DashboardPage: Identifiable, Equatable, Codable {
     var name = ""
     var pins: [DashboardPin] = []
 
-    var sources: [DashboardSource] {
+    static func sources(for pins: [DashboardPin]) -> [DashboardSource] {
         pins.reduce(into: []) { sources, pin in
             if !sources.contains(pin.source) { sources.append(pin.source) }
         }
     }
+
+    var sources: [DashboardSource] { Self.sources(for: pins) }
 }
 
 @MainActor
 final class DashboardStore: ObservableObject {
+    @Published private(set) var homePins: [DashboardPin]?
     @Published private(set) var pages: [DashboardPage]
     @Published private(set) var selectedPageID: UUID?
     private let defaults: UserDefaults
+    private let homeKey = "edgeDesk.dashboardHomePins.v1"
     private let key = "edgeDesk.dashboardPages.v1"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        homePins = defaults.data(forKey: homeKey).flatMap { try? JSONDecoder().decode([DashboardPin].self, from: $0) }
         pages = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode([DashboardPage].self, from: $0) } ?? []
     }
 
@@ -40,6 +46,13 @@ final class DashboardStore: ObservableObject {
 
     func select(_ id: UUID?) {
         selectedPageID = pages.first { $0.id == id }?.id
+    }
+
+    func updateHome(_ pins: [DashboardPin]?) throws {
+        if let pins { defaults.set(try JSONEncoder().encode(pins), forKey: homeKey) }
+        else { defaults.removeObject(forKey: homeKey) }
+        homePins = pins
+        select(nil)
     }
 
     func save(_ draft: DashboardPage) throws {

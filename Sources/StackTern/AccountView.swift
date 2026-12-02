@@ -9,59 +9,30 @@ struct AccountView: View {
     @State private var problem: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack {
-                    Label(desk.profiles.isEmpty ? "连接 Cloudflare" : "已连接账号（\(desk.profiles.count)）",
-                          systemImage: desk.profiles.isEmpty ? "person.crop.circle.badge.plus" : "person.2")
-                        .font(.headline)
-                    Spacer()
-                    if !desk.profiles.isEmpty {
-                        Button { adding = true } label: { Label("添加账号", systemImage: "plus") }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Cloudflare", systemImage: "cloud").font(.headline)
+                Spacer()
+                Button { adding = true } label: {
+                    Label("添加连接", systemImage: "plus")
+                }.controlSize(.small).accessibilityLabel("添加 Cloudflare 连接")
+            }
+            if let issue = desk.credentialProblem ?? problem {
+                Text(issue).font(.callout).foregroundStyle(.red).textSelection(.enabled)
+            }
+            if desk.profiles.isEmpty {
+                Text("通过浏览器授权或个人 API Token 连接，查看 Worker、R2 存储桶和域名。")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else {
+                GroupBox {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(desk.profiles) { account in
+                            if account.id != desk.profiles.first?.id { Divider() }
+                            accountRow(account)
+                        }
                     }
                 }
-                if let issue = desk.credentialProblem ?? problem {
-                    Text(issue).foregroundStyle(.red).textSelection(.enabled)
-                }
-                if desk.profiles.isEmpty {
-                    ConnectAccount(desk: desk) {}
-                        .padding(16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.background, in: RoundedRectangle(cornerRadius: 10))
-                        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator, lineWidth: 0.5) }
-                } else {
-                    ForEach(desk.profiles) { account in
-                        HStack(spacing: 12) {
-                            Image(systemName: "person.crop.square").font(.title2)
-                                .foregroundStyle(.secondary).accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(account.name).font(.headline).lineLimit(1).truncationMode(.middle)
-                                Text(account.id).font(.caption.monospaced()).foregroundStyle(.secondary)
-                                    .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                                Text(account.grantKey == nil ? "个人 Token" : (account.management == true ? "浏览器授权 · 管理域名" : "浏览器授权 · 只查看"))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if desk.current?.id == account.id {
-                                Label("当前", systemImage: "checkmark.circle.fill")
-                                    .font(.caption.weight(.medium)).foregroundStyle(Color.accentColor)
-                            } else {
-                                Button("切换") { desk.select(account) }
-                            }
-                            Menu {
-                                Button(account.grantKey == nil ? "改用浏览器授权" : "重新授权或更改权限") { reconnecting = account }
-                                if account.grantKey == nil {
-                                    Button("编辑账号或 Token") { editing = account }
-                                }
-                                Button("从此 Mac 移除", role: .destructive) { removing = account }
-                            } label: { Image(systemName: "ellipsis.circle") }
-                            .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("管理 \(account.name)")
-                        }.padding(12)
-                            .background(.background, in: RoundedRectangle(cornerRadius: 10))
-                            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator, lineWidth: 0.5) }
-                    }
-                }
-            }.padding(28).frame(maxWidth: 780, alignment: .leading)
+            }
         }
         .sheet(isPresented: $adding) {
             ConnectAccount(desk: desk, inSheet: true) { adding = false }
@@ -77,7 +48,37 @@ struct AccountView: View {
             Button("移除", role: .destructive) {
                 do { try desk.remove(account) } catch { problem = error.localizedDescription }
             }
-        } message: { _ in Text("此账号将从 EdgeDesk 移除。若同次授权的其他账号仍在使用，凭据会为它们保留。") }
+        } message: { _ in Text("此账号将从 StackTern 移除。若同次授权的其他账号仍在使用，凭据会为它们保留。") }
+    }
+
+    private func accountRow(_ account: Account) -> some View {
+        HStack(spacing: 10) {
+            Button {
+                if desk.current?.id != account.id { desk.select(account) }
+                if desk.client != nil { desk.section = .workers }
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(account.name).font(.headline).lineLimit(1).truncationMode(.middle)
+                    Text(account.grantKey == nil ? "个人 API Token" : (account.management == true ? "浏览器授权 · 管理域名" : "浏览器授权 · 只查看"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(.plain).help("查看 \(account.name) 的 Workers\n\(account.id)")
+            if desk.current?.id == account.id {
+                Label("当前", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(Color.accentColor)
+            } else {
+                Button("切换") { desk.select(account) }.controlSize(.small)
+            }
+            Menu {
+                Button(account.grantKey == nil ? "改用浏览器授权…" : "重新授权或更改权限…") { reconnecting = account }
+                if account.grantKey == nil {
+                    Button("编辑账号或更新 Token…") { editing = account }
+                    Link("在 Cloudflare 管理 Token 权限", destination: URL(string: "https://dash.cloudflare.com/profile/api-tokens")!)
+                }
+                Divider()
+                Button("从此 Mac 移除", role: .destructive) { removing = account }
+            } label: { Image(systemName: "ellipsis.circle") }
+            .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("管理 \(account.name)")
+        }.padding(.horizontal, 5).padding(.vertical, 8)
     }
 
     private func formSheet(_ account: Account?) -> some View {
@@ -147,6 +148,7 @@ struct AccountForm: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("Worker 列表与部署　Account · Workers Scripts Read")
                     Text("Git 构建　Account · Workers Builds Configuration Read（Workers CI Read）")
+                    Text("R2 存储桶　Account · Workers R2 Storage Metadata Read 或 Workers R2 Storage Read")
                     Text("列出站点　Zone · Zone Read")
                     Text("新增 DNS 区域　Zone · Zone Edit，资源范围需覆盖新区域")
                     Text("DNS 记录　Zone · DNS Read，编辑时使用 DNS Edit")

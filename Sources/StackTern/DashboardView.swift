@@ -11,11 +11,36 @@ struct DashboardView: View {
     let openServices: () -> Void
     let openWorker: (Account, WorkerScript) -> Void
 
-    @State private var editing: DashboardPage?
+    private struct Editor: Identifiable {
+        let page: DashboardPage
+        let home: Bool
+        var id: UUID { page.id }
+    }
+
+    @State private var editing: Editor?
+
+    private var displayPins: [DashboardPin]? { store.selected?.pins ?? store.homePins }
+
+    private func editHome() {
+        let pins = store.homePins ?? homeSources.flatMap { source -> [DashboardPin] in
+            let ids: [String]
+            switch source {
+            case .cloudflare(let id): ids = desk.workerModel(for: id).workers.prefix(5).map(\.id)
+            case .service(let id): ids = Array((services.snapshots[id]?.resources ?? []).prefix(5).map(\.id))
+            case .inventory: ids = []
+            }
+            return [DashboardPin(source: source, resourceID: nil)] + ids.map { DashboardPin(source: source, resourceID: $0) }
+        }
+        editing = Editor(page: DashboardPage(name: "首页", pins: pins), home: true)
+    }
+
+    private func edit(_ page: DashboardPage) {
+        editing = Editor(page: page, home: false)
+    }
 
     private var homeSources: [DashboardSource] {
         var sources = desk.current.map { [DashboardSource.cloudflare($0.id)] } ?? []
-        for kind in [ServiceKind.neon, .upstash, .custom] {
+        for kind in ServiceKind.allCases {
             if let profile = services.current(kind) { sources.append(.service(profile.id)) }
         }
         return sources
@@ -31,23 +56,29 @@ struct DashboardView: View {
                         .buttonStyle(.borderless).font(.caption)
                 } else {
                     if let page = store.selected {
-                        Button { editing = page } label: { Label("编辑", systemImage: "pencil") }
+                        Button { edit(page) } label: { Label("编辑", systemImage: "pencil") }
+                    } else {
+                        Button(action: editHome) { Label("编辑首页", systemImage: "slider.horizontal.3") }
                     }
-                    Button { editing = DashboardPage() } label: { Label("新建页面", systemImage: "plus") }
+                    Button { edit(DashboardPage()) } label: { Label("新建页面", systemImage: "plus") }
                 }
             }
             .padding(.horizontal, compact ? 12 : 18).frame(height: compact ? 37 : 43)
             Divider()
 
-            let sources = store.selected?.sources ?? homeSources
+            let sources = displayPins.map(DashboardPage.sources(for:)) ?? homeSources
             if sources.isEmpty {
                 VStack(spacing: 12) {
                     Image(systemName: store.selected == nil ? "square.stack.3d.up" : "folder")
                         .font(.largeTitle).foregroundStyle(.secondary)
-                    Text(store.selected == nil ? "连接账号后即可查看服务概览" : "此页面尚未关联资源")
+                    Text(displayPins == nil ? "连接账号后即可查看服务概览" : "此页面尚未关联资源")
                         .font(.headline).multilineTextAlignment(.center)
-                    if let page = store.selected {
-                        Button("选择资源") { if compact { manage() } else { editing = page } }
+                    if displayPins != nil {
+                        Button("选择资源") {
+                            if compact { manage() }
+                            else if let page = store.selected { edit(page) }
+                            else { editHome() }
+                        }
                     } else {
                         Button("连接服务", action: openServices)
                     }
@@ -56,10 +87,10 @@ struct DashboardView: View {
             } else {
                 ScrollView {
                     let cards = ForEach(sources, id: \.self) { source in
-                        card(for: source, pins: store.selected?.pins.filter { $0.source == source })
+                        card(for: source, pins: displayPins?.filter { $0.source == source })
                     }
                     Group {
-                        if compact {
+                        if compact || sources.count == 1 {
                             VStack(alignment: .leading, spacing: 8) { cards }
                         } else {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12, alignment: .topLeading)],
@@ -71,48 +102,44 @@ struct DashboardView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sheet(item: $editing) { page in
-            DashboardPageEditor(desk: desk, services: services, store: store, draft: page)
+        .sheet(item: $editing) { editor in
+            DashboardPageEditor(desk: desk, services: services, store: store, draft: editor.page, isHome: editor.home)
         }
     }
 
-    @ViewBuilder private var selector: some View {
-        if store.pages.isEmpty {
-            if compact {
-                Label("首页", systemImage: "house.fill").font(.headline)
-            } else {
-                Text("当前连接").font(.headline)
-            }
-        } else if store.pages.count <= 2 {
-            ViewThatFits(in: .horizontal) {
-                Picker("切换页面", selection: Binding(get: { store.selectedPageID }, set: { store.select($0) })) {
-                    Text("首页").tag(Optional<UUID>.none)
-                    ForEach(store.pages) { page in Text(page.name).tag(Optional(page.id)) }
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
-                pageMenu
-            }
-        } else {
-            pageMenu
-        }
-    }
-
-    private var pageMenu: some View {
-        Menu {
-            Button { store.select(nil) } label: {
-                Label("首页", systemImage: store.selectedPageID == nil ? "checkmark" : "house")
-            }
-            ForEach(store.pages) { page in
-                Button { store.select(page.id) } label: {
-                    Label(page.name, systemImage: page.id == store.selectedPageID ? "checkmark" : "folder")
+    private var selector: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 4) {
+                    tab("首页", id: nil)
+                    ForEach(store.pages) { page in tab(page.name, id: page.id) }
                 }
+                .padding(.vertical, 3)
             }
-        } label: {
-            Label(store.selected?.name ?? "首页", systemImage: store.selected == nil ? "house.fill" : "folder.fill")
-                .lineLimit(1).truncationMode(.middle).font(.headline)
+            .onAppear { proxy.scrollTo(store.selectedPageID?.uuidString ?? "home", anchor: .center) }
+            .onChange(of: store.selectedPageID) { _, id in
+                proxy.scrollTo(id?.uuidString ?? "home", anchor: .center)
+            }
         }
-        .menuStyle(.borderlessButton)
-        .frame(maxWidth: compact ? 210 : 260, alignment: .leading)
-        .accessibilityLabel("切换页面，当前为 \(store.selected?.name ?? "首页")")
+        .accessibilityLabel("页面标签")
+    }
+
+    private func tab(_ title: String, id: UUID?) -> some View {
+        let selected = id == store.selectedPageID
+        return Button { store.select(id) } label: {
+            HStack(spacing: 4) {
+                if id == nil { Image(systemName: "house") }
+                Text(title).lineLimit(1).truncationMode(.middle)
+            }
+            .font(.callout.weight(selected ? .semibold : .regular))
+            .padding(.horizontal, 9).frame(height: 24)
+            .foregroundStyle(selected ? Color.accentColor : .secondary)
+            .background(selected ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help(title).frame(maxWidth: compact ? 154 : 240)
+        .accessibilityLabel(title).accessibilityAddTraits(selected ? [.isSelected] : [])
+        .id(id?.uuidString ?? "home")
     }
 
     @ViewBuilder private func card(for source: DashboardSource, pins: [DashboardPin]?) -> some View {
@@ -126,6 +153,14 @@ struct DashboardView: View {
                 }, openWorker: { worker in
                     openWorker(account, worker)
                 })
+            } else {
+                missingAccount("Cloudflare")
+            }
+        case .inventory(let id, let kind):
+            if let account = desk.profiles.first(where: { $0.id == id }) {
+                InventoryDashboardCard(account: account, kind: kind, model: desk.inventory(for: id, kind: kind),
+                                       pins: pins ?? [], compact: compact,
+                                       refresh: { await desk.refreshInventory(for: id, kind: kind) })
             } else {
                 missingAccount("Cloudflare")
             }
@@ -231,11 +266,17 @@ private struct CloudDashboardCard: View {
                     if let worker = model.workers.first(where: { $0.id == id }) {
                         Divider()
                         Button { openWorker(worker) } label: {
-                            HStack(spacing: 6) {
-                                Text(worker.name).lineLimit(1).truncationMode(.middle)
-                                Spacer(minLength: 3)
-                                BuildBadge(build: model.build(for: worker), issue: model.buildIssue(for: worker))
-                                    .font(.caption).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                            let build = model.build(for: worker)
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 6) {
+                                    Text(worker.name).lineLimit(1).truncationMode(.middle)
+                                    Spacer(minLength: 3)
+                                    BuildBadge(build: build, issue: model.buildIssue(for: worker))
+                                        .font(.caption).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                                }
+                                if let line = build?.summaryLine, !line.isEmpty {
+                                    Text(line).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(line)
+                                }
                             }.contentShape(Rectangle())
                         }.buttonStyle(.plain).font(.callout)
                     } else {
@@ -258,6 +299,58 @@ private struct CloudDashboardCard: View {
     }
 }
 
+private struct InventoryDashboardCard: View {
+    let account: Account
+    let kind: CFInventoryKind
+    @ObservedObject var model: CFInventoryModel
+    let pins: [DashboardPin]
+    let compact: Bool
+    let refresh: () async -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 7 : 10) {
+            HStack(spacing: 8) {
+                Image(systemName: kind.symbol).foregroundStyle(.orange)
+                    .frame(width: 28, height: 28)
+                    .background(Color.orange.opacity(0.11), in: RoundedRectangle(cornerRadius: 7))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(kind.title).font(.headline)
+                    Text(account.name).snapshotDetail()
+                }
+                Spacer()
+                if model.loading { ProgressView().controlSize(.mini) }
+                else {
+                    Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }
+                        .buttonStyle(.borderless).accessibilityLabel("刷新 " + kind.title)
+                }
+            }
+            if let error = model.error { warningText(error, lastRead: model.updated) }
+            else if model.updated == nil { Text("正在读取资源…").snapshotDetail() }
+            if model.updated != nil {
+                if pins.contains(where: { $0.resourceID == nil }) {
+                    Text("\(model.items.count) 项资源").font(.caption.monospacedDigit())
+                }
+                ForEach(pins.compactMap(\.resourceID), id: \.self) { id in
+                    Divider()
+                    if let item = model.items.first(where: { $0.id == id }) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.name).font(.callout).lineLimit(1).truncationMode(.middle)
+                            if !item.detail.isEmpty { Text(item.detail).snapshotDetail() }
+                        }
+                    } else { Text("\(id) · 资源已不可见").snapshotDetail() }
+                }
+            }
+        }
+        .modifier(CardSurface(compact: compact))
+        .task(id: ObjectIdentifier(model)) {
+            while !Task.isCancelled {
+                if model.updated.map({ Date().timeIntervalSince($0) >= 55 }) ?? true { await refresh() }
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            }
+        }
+    }
+}
+
 private struct ServiceDashboardCard: View {
     @ObservedObject var services: ExternalServices
     let profile: ServiceProfile
@@ -269,6 +362,7 @@ private struct ServiceDashboardCard: View {
         switch profile.kind {
         case .neon: return .teal
         case .upstash: return .green
+        case .github: return .primary
         case .custom: return .indigo
         }
     }
@@ -292,22 +386,26 @@ private struct ServiceDashboardCard: View {
             else if snapshot?.updated == nil { Text("正在读取资源…").snapshotDetail() }
             if snapshot?.updated != nil {
                 if pins == nil || pins?.contains(where: { $0.resourceID == nil }) == true {
-                    let unit = profile.kind == .neon ? "个项目" : profile.kind == .upstash ? "个数据库" : "项资源"
+                    let unit = profile.kind == .custom ? "项资源" : "个" + profile.kind.resourceTitle
                     Text("\(resources.count) \(unit)").font(.caption.monospacedDigit())
                 }
                 let ids = pins?.compactMap(\.resourceID) ?? Array(resources.prefix(compact ? 3 : 5).map(\.id))
                 ForEach(ids, id: \.self) { id in
                     if let resource = resources.first(where: { $0.id == id }) {
                         Divider()
-                        HStack(spacing: 5) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(resource.name).lineLimit(1).truncationMode(.middle).font(.callout)
-                                if !resource.detail.isEmpty { Text(resource.detail).snapshotDetail() }
-                            }
-                            Spacer(minLength: 1)
-                            if let url = resource.url, url.scheme == "https" {
-                                Link(destination: url) { Image(systemName: "arrow.up.right") }
-                                    .font(.caption).accessibilityLabel("在浏览器中打开 \(resource.name)")
+                        if profile.kind == .github {
+                            GitHubRepositoryRow(services: services, connectionID: profile.id, repository: resource)
+                        } else {
+                            HStack(spacing: 5) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(resource.name).lineLimit(1).truncationMode(.middle).font(.callout)
+                                    if !resource.detail.isEmpty { Text(resource.detail).snapshotDetail() }
+                                }
+                                Spacer(minLength: 1)
+                                if let url = resource.url, url.scheme == "https" {
+                                    Link(destination: url) { Image(systemName: "arrow.up.right") }
+                                        .font(.caption).accessibilityLabel("在浏览器中打开 \(resource.name)")
+                                }
                             }
                         }
                     } else { Text("\(id) · 资源已不可见").snapshotDetail() }
@@ -316,6 +414,12 @@ private struct ServiceDashboardCard: View {
         }
         .modifier(CardSurface(compact: compact))
         .task(id: profile.id) {
+            if profile.kind == .github {
+                if services.snapshots[profile.id]?.updated.map({ Date().timeIntervalSince($0) >= 300 }) ?? true {
+                    await services.refresh(profile.id)
+                }
+                return
+            }
             while !Task.isCancelled {
                 if services.snapshots[profile.id]?.updated.map({ Date().timeIntervalSince($0) >= 55 }) ?? true {
                     await services.refresh(profile.id)

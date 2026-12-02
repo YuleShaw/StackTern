@@ -23,7 +23,7 @@ final class TrayPanel: NSPanel {
     init<Content: View>(content: Content) {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
-        title = "EdgeDesk 菜单栏"
+        title = "StackTern 菜单栏"
         isReleasedWhenClosed = false
         level = .statusBar
         collectionBehavior = [.transient, .moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]

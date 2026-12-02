@@ -62,7 +62,7 @@ struct ConnectAccount: View {
                     Text("只查看").tag(false)
                     Text("管理域名").tag(true)
                 }.pickerStyle(.segmented).frame(maxWidth: 320).disabled(job != nil)
-                Text(management ? "查看资源，并可编辑 DNS、创建区域或更换 Worker 自定义域名。" : "查看 Worker 构建、部署、DNS 记录和自定义域名。")
+                Text(management ? "查看资源，并可编辑 DNS、创建区域或更换 Worker 自定义域名。" : "查看 Worker 构建、部署、R2 存储桶、DNS 记录和自定义域名。")
                     .font(.callout).foregroundStyle(.secondary)
                 if job == nil {
                     Button(action: connect) {

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="StackTern">
+  <defs>
+    <radialGradient id="sky" cx="18%" cy="8%" r="107%">
+      <stop stop-color="#6659c4"/>
+      <stop offset=".5" stop-color="#363b87"/>
+      <stop offset="1" stop-color="#1a2154"/>
+    </radialGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="27" fill="url(#sky)" stroke="#ffffff" stroke-opacity=".14" stroke-width=".7"/>
+  <g transform="translate(6 5) scale(.90)">
+    <path fill="#fafaff" d="M12 28C21 31 36 37 46 39C58 42 66 49 74 57L84 51C91 46 97 46 102 53L118 57L103 61C98 62 94 68 87 73C82 77 75 80 69 80L31 102L46 81L17 85L50 68C36 58 20 41 12 28Z"/>
+    <path fill="#b8c4fa" d="M12 28L65 65L50 68C36 58 20 41 12 28Z"/>
+    <path fill="#91a6f2" d="M17 85L65 65L46 81Z"/>
+    <path fill="#ffc478" d="M102 53L118 57L103 61Z"/>
+  </g>
+</svg>

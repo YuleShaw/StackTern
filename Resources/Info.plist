@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key><string>local.edgedesk.mac</string>
-    <key>CFBundleExecutable</key><string>EdgeDesk</string>
-    <key>CFBundleName</key><string>EdgeDesk</string>
-    <key>CFBundleDisplayName</key><string>EdgeDesk</string>
+    <key>CFBundleExecutable</key><string>StackTern</string>
+    <key>CFBundleName</key><string>StackTern</string>
+    <key>CFBundleDisplayName</key><string>StackTern</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>4</string>
-    <key>CFBundleShortVersionString</key><string>0.3.0</string>
-    <key>CFBundleIconFile</key><string>EdgeDesk.icns</string>
+    <key>CFBundleVersion</key><string>5</string>
+    <key>CFBundleShortVersionString</key><string>0.4.0</string>
+    <key>CFBundleIconFile</key><string>StackTern.icns</string>
     <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>

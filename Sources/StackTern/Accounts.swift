@@ -14,7 +14,7 @@ private struct CredentialError: LocalizedError {
     let errorDescription: String?
     init(_ status: OSStatus) {
         if status == errSecItemNotFound {
-            errorDescription = "钥匙串中没有此账号的凭据，请打开「账号」重新连接。"
+            errorDescription = "钥匙串中没有此账号的凭据，请打开「服务连接」重新连接。"
         } else {
             let detail = SecCopyErrorMessageString(status, nil) as String? ?? "\(status)"
             errorDescription = "无法访问登录钥匙串。\(detail)"
@@ -50,7 +50,7 @@ enum Tokens {
         if status == errSecItemNotFound && allowCreate {
             q[kSecValueData] = data
             q[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-            q[kSecAttrLabel] = service == cloudflare ? "EdgeDesk · Cloudflare API" : "EdgeDesk · 服务连接"
+            q[kSecAttrLabel] = service == cloudflare ? "StackTern · Cloudflare API" : "StackTern · 服务连接"
             status = SecItemAdd(q as CFDictionary, nil)
         }
         guard status == errSecSuccess else { throw CredentialError(status) }
@@ -66,7 +66,6 @@ enum SectionTab: String, CaseIterable {
     case home = "首页"
     case workers = "Workers"
     case domains = "域名管理"
-    case accounts = "Cloudflare 账号"
     case services = "服务连接"
 
     var icon: String {
@@ -75,7 +74,6 @@ enum SectionTab: String, CaseIterable {
         case .services: return "square.stack.3d.up"
         case .workers: return "bolt.horizontal.circle"
         case .domains: return "globe"
-        case .accounts: return "person.2"
         }
     }
 }
@@ -92,6 +90,7 @@ final class Desk: ObservableObject {
     @Published var showingTrayWorkers = false
     @Published var section: SectionTab = .home
     private var modelsByAccount: [String: WorkersModel] = [:]
+    private var inventories: [String: [CFInventoryKind: CFInventoryModel]] = [:]
     private var refreshLoop: Task<Void, Never>?
     private var sessions: [String: BrowserSession] = [:]
 
@@ -122,6 +121,28 @@ final class Desk: ObservableObject {
         }
     }
 
+    func inventory(for accountID: String, kind: CFInventoryKind) -> CFInventoryModel {
+        if let model = inventories[accountID]?[kind] { return model }
+        let model = CFInventoryModel()
+        inventories[accountID, default: [:]][kind] = model
+        return model
+    }
+
+    func refreshInventory(for accountID: String, kind: CFInventoryKind) async {
+        guard let account = profiles.first(where: { $0.id == accountID }) else { return }
+        await inventory(for: accountID, kind: kind).refresh {
+            let connection: CFClient
+            if self.current?.id == accountID, let client = self.client { connection = client }
+            else { connection = try self.connection(for: account) }
+            return try await kind.load(from: connection)
+        }
+    }
+
+    private func clearModels(for accountID: String) {
+        modelsByAccount.removeValue(forKey: accountID)
+        inventories.removeValue(forKey: accountID)
+    }
+
     func workerModel(for accountID: String) -> WorkersModel {
         if let model = modelsByAccount[accountID] { return model }
         let model = WorkersModel()
@@ -131,7 +152,7 @@ final class Desk: ObservableObject {
 
     func showWorker(_ worker: WorkerScript, account: Account) {
         if current?.id != account.id { select(account) }
-        guard client != nil else { section = .accounts; return }
+        guard client != nil else { section = .services; return }
         workers.selectedWorkerID = worker.id
         section = .workers
     }
@@ -157,11 +178,11 @@ final class Desk: ObservableObject {
             activate(account, connection: connection)
         }
         catch {
-            modelsByAccount.removeValue(forKey: account.id)
+            clearModels(for: account.id)
             activate(account, connection: nil)
             workers.reportCredentialError(error)
             credentialProblem = error.localizedDescription
-            section = .accounts
+            section = .services
         }
     }
 
@@ -185,7 +206,7 @@ final class Desk: ObservableObject {
     func save(name: String, id: String, newToken: String, editing: Bool) async throws {
         let account = Account(id: id.lowercased(), name: name)
         if !editing, profiles.contains(where: { $0.id == account.id }) {
-            throw NSError(domain: "EdgeDesk", code: 1, userInfo: [NSLocalizedDescriptionKey: "这个 Account ID 已添加，可在现有账号上更新 Token。"])
+            throw NSError(domain: "StackTern", code: 1, userInfo: [NSLocalizedDescriptionKey: "这个 Account ID 已添加，可在现有账号上更新 Token。"])
         }
         let token = try newToken.isEmpty ? Tokens.load(account.id) : newToken
         let connection = CFClient(accountID: account.id, token: token)
@@ -196,9 +217,9 @@ final class Desk: ObservableObject {
         var updated = profiles.filter { $0.id != account.id }
         updated.append(account)
         try persist(updated.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
-        modelsByAccount.removeValue(forKey: account.id)
+        clearModels(for: account.id)
         activate(account, connection: connection)
-        section = .workers
+        section = .services
     }
 
     func bind(_ selected: [CloudAccount], grant: CloudGrant, management: Bool) throws {
@@ -215,10 +236,10 @@ final class Desk: ObservableObject {
         try Tokens.save(encoded, for: key)
         do { try persist(next.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) }
         catch { try? Tokens.remove(key); throw error }
-        for id in ids { modelsByAccount.removeValue(forKey: id) }
+        for id in ids { clearModels(for: id) }
         let preferred = imported.first { $0.id == current?.id } ?? imported[0]
         select(preferred)
-        if client != nil { section = .workers }
+        if client != nil { section = .services }
         for old in replaced {
             do { try releaseCredential(of: old, keeping: profiles) }
             catch { credentialProblem = "已保存新的授权，清理旧钥匙串项目时出现问题。\(error.localizedDescription)" }
@@ -236,7 +257,7 @@ final class Desk: ObservableObject {
         let next = profiles.filter { $0.id != account.id }
         try releaseCredential(of: account, keeping: next)
         try persist(next)
-        modelsByAccount.removeValue(forKey: account.id)
+        clearModels(for: account.id)
         if current?.id == account.id {
             if let first = profiles.first { select(first) } else { activate(nil, connection: nil) }
         }

@@ -14,7 +14,7 @@ final class BrowserBinding {
     private var operation: Task<CloudGrant, Error>?
     private var callback: LoopbackCallback?
 
-    func login(management: Bool) async throws -> CloudGrant {
+    func login(management: Bool, provider: LoginProvider = .cloudflare) async throws -> CloudGrant {
         guard active == nil else { throw BrowserLoginError("已有一次浏览器授权正在进行。") }
         try Task.checkCancellation()
         let id = UUID()
@@ -22,12 +22,12 @@ final class BrowserBinding {
         let window = NSApp.keyWindow ?? NSApp.mainWindow
         let task = Task {
             let redirect = try await receiver.start()
-            let auth = CloudLogin()
+            let auth = CloudLogin(provider: provider)
             let pending = try await auth.begin(redirect: redirect, management: management)
             try Task.checkCancellation()
             guard let state = URLComponents(url: pending.url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "state" })?.value, !state.isEmpty else {
-                throw BrowserLoginError("Cloudflare 授权地址缺少登录状态。")
+                throw BrowserLoginError("授权地址缺少登录状态。")
             }
             guard NSWorkspace.shared.open(pending.url) else {
                 throw BrowserLoginError("无法打开系统默认浏览器。")
@@ -179,7 +179,7 @@ final class LoopbackCallback {
             self.state = nil
         }
         let status = accepted == nil ? "400 Bad Request" : "200 OK"
-        let body = accepted == nil ? "此地址未匹配正在进行的授权。" : "授权结果已送达。请返回 EdgeDesk 查看连接状态，可关闭此页面。"
+        let body = accepted == nil ? "此地址未匹配正在进行的授权。" : "授权结果已送达。请返回 StackTern 查看连接状态，可关闭此页面。"
         let response = "HTTP/1.1 \(status)\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: \(body.utf8.count)\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n\(body)"
         connection.send(content: Data(response.utf8), completion: .contentProcessed { [weak self] _ in
             MainActor.assumeIsolated {

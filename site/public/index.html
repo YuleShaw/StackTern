@@ -4,56 +4,49 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f7f9f7">
-  <meta name="description" content="EdgeDesk 是一款开源 macOS 菜单栏工具。切换 Cloudflare 账号，查看 Workers Builds 的构建与部署，管理 DNS 和 Worker 域名。">
-  <title>EdgeDesk · Cloudflare 菜单栏工具</title>
+  <meta name="theme-color" content="#f8f8fc">
+  <meta name="description" content="StackTern 云燕是一款开源 macOS 菜单栏工具。按项目整理 Cloudflare Workers、R2、域名、Neon 项目、Upstash Redis、GitHub 仓库和自定义服务。">
+  <title>StackTern 云燕 · macOS 云资源工作台</title>
   <link rel="icon" type="image/png" href="./icon.png">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <header class="wrap masthead">
-    <a class="brand" href="./" aria-label="EdgeDesk 首页"><img src="./icon.png" alt="" width="32" height="32">EdgeDesk</a>
-    <nav aria-label="页面导航"><a href="#install">安装指南</a><a href="https://github.com/YuleShaw/EdgeDesk" lang="en">GitHub ↗</a></nav>
+    <a class="brand" href="./" aria-label="StackTern 首页"><img src="./icon.svg" alt="" width="32" height="32">StackTern</a>
+    <nav aria-label="页面导航"><a href="#install">安装指南</a><a href="https://github.com/YuleShaw/StackTern" lang="en">GitHub ↗</a></nav>
   </header>
   <main>
     <section class="wrap hero" aria-labelledby="hero-title">
       <div class="intro">
-        <h1 id="hero-title">在 Mac 菜单栏<br>查看 <span>Cloudflare</span> 构建</h1>
-        <p>切换账号，找到刚刚失败的 Worker 构建，查看对应分支和提交。需要调整域名时，直接在 Mac 上完成。</p>
+        <h1 id="hero-title">把项目的云资源<br>放在<span>同一页</span></h1>
+        <p>从 Mac 菜单栏追踪 Worker 构建和 GitHub Actions，把同一项目的仓库、R2 存储桶、域名和数据库收进一个标签页。</p>
         <div class="actions">
-          <a class="primary" href="https://github.com/YuleShaw/EdgeDesk/releases/latest/download/EdgeDesk-macOS-arm64.zip"><span aria-hidden="true">↓</span> 下载 EdgeDesk</a>
-          <a class="secondary" href="https://github.com/YuleShaw/EdgeDesk/releases/latest">版本说明 ↗</a>
+          <a class="primary" href="https://github.com/YuleShaw/StackTern/releases/latest/download/StackTern-macOS-arm64.zip"><span aria-hidden="true">↓</span> 下载 StackTern</a>
+          <a class="secondary" href="https://github.com/YuleShaw/StackTern/releases/latest">版本说明 ↗</a>
         </div>
         <div class="requirement">Apple Silicon <i></i> macOS 14 或更高版本 <i></i> ZIP</div>
       </div>
-      <figure class="preview" aria-label="包含示例数据的菜单栏构建预览">
-        <div class="menustrip"><span>EdgeDesk</span><span aria-hidden="true">☁</span></div>
-        <div class="popover">
-          <div class="pophead"><img src="./icon.png" alt="" width="32" height="32"><strong>EdgeDesk</strong><span>示例账号</span></div>
-          <div class="poplabel">Workers Builds</div>
-          <div class="build"><div><b>api-worker</b><small>feature/auth</small></div><span class="fail">失败</span></div>
-          <div class="build"><div><b>web-preview</b><small>preview</small></div><span class="running">构建中</span></div>
-          <div class="build"><div><b>storefront</b><small>main</small></div><span class="pass">成功</span></div>
-        </div>
-        <figcaption>菜单栏预览 · 示例数据</figcaption>
+      <figure class="preview">
+        <img src="./workspace.png" alt="StackTern 的发布中心标签页，显示 GitHub 仓库、最近一次 Actions 运行以及项目关联的云资源" width="1200" height="908">
+        <figcaption>项目标签页 · 示例数据</figcaption>
       </figure>
     </section>
     <section class="wrap capabilities" aria-label="主要功能">
-      <article><span class="feature-icon" aria-hidden="true">↔</span><h2>切换多个账号</h2><p>在浏览器完成 Cloudflare 授权，选择要显示的账号。登录凭据保存在本机钥匙串。</p></article>
-      <article><span class="feature-icon" aria-hidden="true">⌁</span><h2>追踪构建与部署</h2><p>查看 Workers Builds 的进行中、成功和失败状态，再打开 Worker 查看构建历史和当前部署。</p></article>
-      <article><span class="feature-icon" aria-hidden="true">◎</span><h2>管理域名与 DNS</h2><p>添加域名区域、编辑常用 DNS 记录，或将域名绑定到 Worker。保存前可核对目标账号与变更。</p></article>
+      <article><span class="feature-icon" aria-hidden="true">↔</span><h2>连接云账号</h2><p>在服务列表里添加账号、切换身份和更新授权。手动添加的密钥保存在 macOS 钥匙串。</p></article>
+      <article><span class="feature-icon" aria-hidden="true">⌁</span><h2>追踪最近构建</h2><p>按失败或进行中筛选 Worker，查看分支、提交和构建时间，也可打开仓库查看最近一次 GitHub Actions 运行。</p></article>
+      <article><span class="feature-icon" aria-hidden="true">▦</span><h2>按项目分组</h2><p>自定义首页，或新建命名标签。从多个账号勾选对应资源，切换账号后仍可追踪原项目。</p></article>
     </section>
     <section class="guide" id="install" aria-labelledby="guide-title">
       <div class="wrap guidance">
-        <div class="guide-title"><h2 id="guide-title">首次安装</h2><a href="https://github.com/YuleShaw/EdgeDesk">查看源码与构建说明 ↗</a></div>
+        <div class="guide-title"><h2 id="guide-title">首次安装</h2><a href="https://github.com/YuleShaw/StackTern">查看源码与构建说明 ↗</a></div>
         <ol>
-          <li><h3>下载并校验 ZIP</h3><p>将 ZIP 和<a href="https://github.com/YuleShaw/EdgeDesk/releases/latest/download/SHA256SUMS.txt">校验文件</a>放在同一目录，在该目录执行：</p><code>shasum -a 256 -c SHA256SUMS.txt</code></li>
-          <li><h3>移入「应用程序」</h3><p>确认校验结果为 OK 后，解压 ZIP 并打开 EdgeDesk.app。当前构建采用本地签名，未通过 Apple 公证。若 macOS 阻止打开，确认下载来源后，在「系统设置 → 隐私与安全性」中选择「仍要打开」。</p></li>
-          <li><h3>连接 Cloudflare</h3><p>在菜单栏打开 EdgeDesk，选择「在浏览器中连接 Cloudflare」。查看构建可使用只读权限；需要编辑 DNS 或绑定 Worker 时，选择「管理域名」。</p></li>
+          <li><h3>下载并校验 ZIP</h3><p>将 ZIP 和<a href="https://github.com/YuleShaw/StackTern/releases/latest/download/SHA256SUMS.txt">校验文件</a>放在同一目录，在该目录执行：</p><code>shasum -a 256 -c SHA256SUMS.txt</code></li>
+          <li><h3>移入「应用程序」</h3><p>确认校验结果为 OK 后，解压 ZIP 并打开 StackTern.app。当前构建采用本地签名，未通过 Apple 公证。若 macOS 阻止打开，确认下载来源后，在「系统设置 → 隐私与安全性」中选择「仍要打开」。</p></li>
+          <li><h3>连接服务并选择资源</h3><p>打开「管理窗口 → 服务连接」添加账号。在首页选择要显示的资源，或用「新建页面」建立项目专属标签。</p></li>
         </ol>
       </div>
     </section>
   </main>
-  <footer class="wrap"><span>EdgeDesk</span><small>独立开源项目，与 Cloudflare 无隶属关系。</small><a href="https://github.com/YuleShaw/EdgeDesk/issues">反馈问题 ↗</a></footer>
+  <footer class="wrap"><span>StackTern</span><small>独立开源项目 · MIT 许可证</small><a href="https://github.com/YuleShaw/StackTern/issues">反馈问题 ↗</a></footer>
 </body>
 </html>

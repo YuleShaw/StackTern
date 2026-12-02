@@ -51,7 +51,7 @@ struct Workspace: View {
                 HStack(spacing: 7) {
                     DeskMark()
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("EdgeDesk").font(.headline)
+                        Text("StackTern").font(.headline)
                         if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
                             Text("版本 \(version)").font(.caption).foregroundStyle(.secondary)
                         }
@@ -64,7 +64,6 @@ struct Workspace: View {
                     Section("Cloudflare") {
                         navigationItem(.workers)
                         navigationItem(.domains)
-                        navigationItem(.accounts)
                     }
                 }
                 .listStyle(.sidebar)
@@ -77,9 +76,7 @@ struct Workspace: View {
                     Text(desk.section == .home ? "工作台" : desk.section.rawValue).font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 8)
-                    if desk.section == .services {
-                        Button("连接 Cloudflare") { desk.section = .accounts }
-                    } else if [.workers, .domains, .accounts].contains(desk.section), desk.current != nil {
+                    if [.workers, .domains].contains(desk.section), desk.current != nil {
                         AccountPicker(desk: desk)
                             .frame(maxWidth: 200).controlSize(.regular)
                     }
@@ -106,9 +103,7 @@ struct Workspace: View {
                               desk.showWorker(worker, account: account)
                           })
         case .services:
-            ServiceAccountsView(services: desk.services)
-        case .accounts:
-            AccountView(desk: desk)
+            ServiceAccountsView(desk: desk, services: desk.services)
         case .workers, .domains:
             if let client = desk.client {
                 Group {
@@ -125,7 +120,7 @@ struct Workspace: View {
                 } description: {
                     Text("连接后即可查看\(desk.section.rawValue)。")
                 } actions: {
-                    Button("连接账号") { desk.section = .accounts }.buttonStyle(.borderedProminent)
+                    Button("连接账号") { desk.section = .services }.buttonStyle(.borderedProminent)
                 }
             }
         }
