@@ -9,6 +9,7 @@ struct GitHubPullRoute: Identifiable {
     let profile: ServiceProfile
     let repository: ServiceResource
     let revision: Int
+    var preferredPullNumber: Int? = nil
 }
 
 private enum PullIntent {
@@ -17,8 +18,8 @@ private enum PullIntent {
 
     var label: String {
         switch self {
-        case .create: return "创建 PR"
-        case .merge: return "合并 PR"
+        case .create: return L10n.text("创建 PR")
+        case .merge: return L10n.text("合并 PR")
         }
     }
 
@@ -57,35 +58,35 @@ struct GitHubPullSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack {
-                Text(route.mode == .create ? "创建 Pull Request" : "检查与合并 Pull Request").font(.title2.bold())
+                Text(route.mode == .create ? L10n.text("创建 Pull Request") : L10n.text("检查与合并 Pull Request")).font(.title2.bold())
                 Spacer()
                 Button { generation = UUID() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless).help("刷新仓库和 PR 状态").disabled(reading || writing)
+                    .buttonStyle(.borderless).help(L10n.text("刷新仓库和 PR 状态")).disabled(reading || writing)
             }
             Text([route.profile.name, settings.map { "@" + $0.login }, route.repository.name].compactMap { $0 }.joined(separator: " · "))
                 .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
             Divider()
             if reading {
-                ProgressView("正在读取 GitHub…").controlSize(.small)
+                ProgressView(L10n.text("正在读取 GitHub…")).controlSize(.small)
             } else if let settings, result == nil {
                 if route.mode == .create { createForm }
                 else { mergeForm(settings) }
             }
             if let error {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Label(L10n.message(error), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     .font(.callout).textSelection(.enabled)
             }
             if let result {
                 Label(result, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                if let resultURL { Link("在 GitHub 查看 PR ↗", destination: resultURL) }
+                if let resultURL { Link(L10n.text("在 GitHub 查看 PR ↗"), destination: resultURL) }
             }
             Divider()
             HStack {
-                Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction).disabled(writing)
+                Button(L10n.text("关闭")) { dismiss() }.keyboardShortcut(.cancelAction).disabled(writing)
                 Spacer()
                 if writing { ProgressView().controlSize(.small) }
                 else if result == nil {
-                    Button(route.mode == .create ? "创建 PR…" : "合并 PR…") {
+                    Button(route.mode == .create ? L10n.text("创建 PR…") : L10n.text("合并 PR…")) {
                         if let intent { confirmation = intent; confirming = true }
                     }
                     .buttonStyle(.borderedProminent).disabled(intent == nil)
@@ -96,9 +97,9 @@ struct GitHubPullSheet: View {
         .interactiveDismissDisabled(writing)
         .task(id: generation) { await load() }
         .task(id: "\(generation):\(number)") { await inspect() }
-        .alert(confirmation.map { "确认" + $0.label + "？" } ?? "", isPresented: $confirming, presenting: confirmation) { intent in
-            Button("取消", role: .cancel) {}
-            Button("确认" + intent.label) { submit(intent) }
+        .alert(confirmation.map { L10n.text("确认") + $0.label + "？" } ?? "", isPresented: $confirming, presenting: confirmation) { intent in
+            Button(L10n.text("取消"), role: .cancel) {}
+            Button(L10n.text("确认") + intent.label) { submit(intent) }
         } message: { intent in
             Text("@\(settings?.login ?? "") · \(route.repository.name)\n\(intent.summary)")
         }
@@ -106,24 +107,27 @@ struct GitHubPullSheet: View {
 
     @ViewBuilder private var createForm: some View {
         if branches.count < 2 {
-            Text("此仓库需要至少两个分支才能创建 PR。").foregroundStyle(.secondary)
+            Text(L10n.text("此仓库需要至少两个分支才能创建 PR。")).foregroundStyle(.secondary)
         } else {
-            Picker("目标分支", selection: $base) {
+            Picker(L10n.text("目标分支"), selection: $base) {
                 ForEach(branches, id: \.self) { Text($0).tag($0) }
             }
-            Picker("源分支", selection: $head) {
-                Text("选择分支").tag("")
+            Picker(L10n.text("源分支"), selection: $head) {
+                Text(L10n.text("选择分支")).tag("")
                 ForEach(branches.filter { $0 != base }, id: \.self) { Text($0).tag($0) }
             }
             .onChange(of: base) { _, value in if value == head { head = "" } }
-            TextField("PR 标题", text: $title).textFieldStyle(.roundedBorder)
+            TextField(L10n.text("PR 标题"), text: $title).textFieldStyle(.roundedBorder)
         }
     }
 
     @ViewBuilder private func mergeForm(_ settings: GitHubPullSettings) -> some View {
-        if pulls.isEmpty { Text("此仓库没有开放的 PR。").foregroundStyle(.secondary) }
+        if let requested = route.preferredPullNumber, !pulls.contains(where: { $0.number == requested }) {
+            Text(L10n.text("PR #\(requested) 已离开此仓库的开放列表。")).foregroundStyle(.secondary)
+            if let url = route.repository.url { Link(L10n.text("在 GitHub 查看 PR ↗"), destination: url.appending(path: "pull/\(requested)")) }
+        } else if pulls.isEmpty { Text(L10n.text("此仓库没有开放的 PR。")).foregroundStyle(.secondary) }
         else {
-            Picker("开放的 PR", selection: $number) {
+            Picker(L10n.text("开放的 PR"), selection: $number) {
                 ForEach(pulls) { pull in Text("#\(pull.number)  \(pull.title)").tag(pull.number) }
             }.disabled(writing)
             if let review, review.pull.number == number {
@@ -131,9 +135,9 @@ struct GitHubPullSheet: View {
                 Text("\(pull.head.label) → \(pull.base.label)").font(.headline).textSelection(.enabled)
                 Text("\(pull.head.sha) · " + mergeability(pull))
                     .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
-                if let url = route.repository.url { Link("在 GitHub 查看 #\(pull.number) ↗", destination: url.appending(path: "pull/\(pull.number)")) }
-                Text("此提交的 CI 检查").font(.headline)
-                if review.checks.isEmpty && review.checkErrors.isEmpty { Text("此提交暂无检查记录。").foregroundStyle(.secondary) }
+                if let url = route.repository.url { Link(L10n.text("在 GitHub 查看 #\(pull.number) ↗"), destination: url.appending(path: "pull/\(pull.number)")) }
+                Text(L10n.text("此提交的 CI 检查")).font(.headline)
+                if review.checks.isEmpty && review.checkErrors.isEmpty { Text(L10n.text("此提交暂无检查记录。")).foregroundStyle(.secondary) }
                 if !review.checks.isEmpty {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 6) {
@@ -141,33 +145,33 @@ struct GitHubPullSheet: View {
                                 HStack {
                                     Text(check.name).lineLimit(1).truncationMode(.middle).help(check.name)
                                     Spacer()
-                                    Text(check.state).foregroundStyle(check.passed ? Color.green : Color.orange)
+                                    Text(L10n.label(GitHubWorkflowRun.presentation(for: check.state).label)).foregroundStyle(check.passed ? Color.green : Color.orange)
                                 }
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.frame(height: min(126, CGFloat(review.checks.count) * 22))
                 }
-                ForEach(review.checkErrors, id: \.self) { Text($0).font(.caption).foregroundStyle(.orange) }
-                if settings.methods.isEmpty { Text("此账号没有可用的合并方式。").foregroundStyle(.secondary) }
+                ForEach(review.checkErrors, id: \.self) { Text(L10n.message($0)).font(.caption).foregroundStyle(.orange) }
+                if settings.methods.isEmpty { Text(L10n.text("此账号没有可用的合并方式。")).foregroundStyle(.secondary) }
                 else {
-                    Picker("合并方式", selection: $method) {
+                    Picker(L10n.text("合并方式"), selection: $method) {
                         ForEach(settings.methods) { Text($0.rawValue).tag($0) }
                     }.pickerStyle(.segmented)
                 }
-            } else if error == nil { ProgressView("正在检查所选 PR…").controlSize(.small) }
+            } else if error == nil { ProgressView(L10n.text("正在检查所选 PR…")).controlSize(.small) }
         }
     }
 
     private func mergeability(_ pull: GitHubPull) -> String {
-        if pull.draft { return "草稿" }
+        if pull.draft { return L10n.text("草稿") }
         switch pull.mergeable_state {
-        case "clean": return "可以合并"
-        case "unstable": return "有检查尚未通过"
-        case "blocked": return "受仓库规则限制"
-        case "dirty": return "存在合并冲突"
-        case "behind": return "源分支需要更新"
-        case "has_hooks": return "等待服务器合并钩子"
-        default: return pull.mergeable_state == "unknown" ? "GitHub 正在计算" : (pull.mergeable_state ?? "GitHub 正在计算")
+        case "clean": return L10n.text("可以合并")
+        case "unstable": return L10n.text("有检查尚未通过")
+        case "blocked": return L10n.text("受仓库规则限制")
+        case "dirty": return L10n.text("存在合并冲突")
+        case "behind": return L10n.text("源分支需要更新")
+        case "has_hooks": return L10n.text("等待服务器合并钩子")
+        default: return pull.mergeable_state == "unknown" ? L10n.text("GitHub 正在计算") : (pull.mergeable_state ?? L10n.text("GitHub 正在计算"))
         }
     }
 
@@ -206,7 +210,9 @@ struct GitHubPullSheet: View {
                     let options = try await api.openPulls()
                     try Task.checkCancellation()
                     pulls = options
-                    number = options.first?.number ?? 0
+                    if let requested = route.preferredPullNumber {
+                        number = options.first { $0.number == requested }?.number ?? 0
+                    } else { number = options.first?.number ?? 0 }
                     method = current.methods.first ?? .merge
                 }
                 settings = current
@@ -235,15 +241,15 @@ struct GitHubPullSheet: View {
                     switch intent {
                     case let .create(base, head, title):
                         let pull = try await api.create(base: base, head: head, title: title, login: login)
-                        return ("已创建 PR #\(pull.number)", pull.number)
+                        return (L10n.text("已创建 PR #\(pull.number)"), pull.number)
                     case let .merge(pull, method):
                         let sha = try await api.merge(pull, method: method, login: login)
-                        return ("已合并 PR #\(pull.number) · \(sha.prefix(7))", pull.number)
+                        return (L10n.text("已合并 PR #\(pull.number) · \(sha.prefix(7))"), pull.number)
                     }
                 }
                 result = value.0; resultURL = route.repository.url?.appending(path: "pull/\(value.1)")
             } catch {
-                self.error = error.localizedDescription + " 请刷新并核对 GitHub 上的 PR 状态。"
+                self.error = error.localizedDescription + L10n.text(" 请刷新并核对 GitHub 上的 PR 状态。")
                 if route.mode == .merge { review = nil }
             }
         }

@@ -14,17 +14,18 @@ struct GitHubRepositoryRow: View {
                     .help(repository.name)
                 Spacer(minLength: 2)
                 Menu {
-                    Button("创建 PR…") { openPulls(.create) }
-                    Button("检查与合并 PR…") { openPulls(.merge) }
+                    Button(L10n.text("创建 PR…")) { openPulls(.create) }
+                    Button(L10n.text("检查与合并 PR…")) { openPulls(.merge) }
                 } label: { Label("PR", systemImage: "arrow.triangle.pull") }
-                .menuStyle(.borderlessButton).fixedSize().accessibilityLabel(repository.name + " 的 PR 操作")
+                .menuStyle(.borderlessButton).fixedSize().accessibilityLabel(repository.name + L10n.text(" 的 PR 操作"))
                 if let url = repository.url {
                     Link(destination: url) { Image(systemName: "arrow.up.right.square") }
-                        .accessibilityLabel("在 GitHub 打开 " + repository.name)
+                        .accessibilityLabel(L10n.text("在 GitHub 打开 ") + repository.name)
                 }
             }
-            if !repository.detail.isEmpty {
-                Text(repository.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(repository.detail)
+            let detail = [repository.defaultBranch, repository.pushedAt.map { L10n.text("推送 \($0.appFormatted(date: .abbreviated, time: .shortened))") }].compactMap { $0 }.joined(separator: " · ")
+            if !detail.isEmpty {
+                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(detail)
             }
             GitHubActionsDisclosure(repository: repository) {
                 try await services.latestGitHubRun(for: connectionID, repository: repository)
@@ -47,15 +48,15 @@ private struct GitHubActionsDisclosure: View {
                     result = nil
                     request = request == nil ? UUID() : nil
                 } label: {
-                    Label("最近 Actions 运行", systemImage: request == nil ? "chevron.right" : "chevron.down")
+                    Label(L10n.text("最近 Actions 运行"), systemImage: request == nil ? "chevron.right" : "chevron.down")
                 }
-                .buttonStyle(.borderless).accessibilityLabel(repository.name + " 最近 Actions 运行")
-                .accessibilityValue(request == nil ? "已折叠" : "已展开")
+                .buttonStyle(.borderless).accessibilityLabel(repository.name + L10n.text(" 最近 Actions 运行"))
+                .accessibilityValue(request == nil ? L10n.text("已折叠") : L10n.text("已展开"))
                 if request != nil {
                     Spacer(minLength: 2)
                     if result != nil {
                         Button { result = nil; request = UUID() } label: { Image(systemName: "arrow.clockwise") }
-                            .buttonStyle(.borderless).help("刷新最近运行").accessibilityLabel("刷新 " + repository.name + " 最近运行")
+                            .buttonStyle(.borderless).help(L10n.text("刷新最近运行")).accessibilityLabel(L10n.text("刷新 ") + repository.name + L10n.text(" 最近运行"))
                     } else { ProgressView().controlSize(.mini) }
                 }
             }
@@ -65,20 +66,20 @@ private struct GitHubActionsDisclosure: View {
                     HStack(spacing: 5) {
                         let state = run.displayState
                         Image(systemName: state.symbol).foregroundStyle(state.tint).accessibilityHidden(true)
-                        Text(state.label).foregroundStyle(state.tint).fixedSize()
+                        Text(L10n.label(state.label)).foregroundStyle(state.tint).fixedSize()
                         Link(run.name, destination: run.url).lineLimit(1).truncationMode(.middle)
-                            .help("在 GitHub 打开此运行").accessibilityLabel("在 GitHub 打开运行 " + run.name)
+                            .help(L10n.text("在 GitHub 打开此运行")).accessibilityLabel(L10n.text("在 GitHub 打开运行 ") + run.name)
                     }
                     Text(run.summaryLine).foregroundStyle(.secondary).lineLimit(1).help(run.summaryLine)
                 case .success(nil):
-                    Text("暂无工作流运行记录").foregroundStyle(.secondary)
+                    Text(L10n.text("暂无工作流运行记录")).foregroundStyle(.secondary)
                 case .failure(let error):
-                    Label(error.localizedDescription, systemImage: "exclamationmark.triangle")
+                    Label(L10n.message(error.localizedDescription), systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
                 if let url = repository.url {
-                    Link("所有工作流 ↗", destination: url.appending(component: "actions"))
-                        .accessibilityLabel(repository.name + " 所有工作流")
+                    Link(L10n.text("所有工作流 ↗"), destination: url.appending(component: "actions"))
+                        .accessibilityLabel(repository.name + L10n.text(" 所有工作流"))
                 }
             }
         }
@@ -97,14 +98,18 @@ private struct GitHubActionsDisclosure: View {
 
 extension GitHubWorkflowRun {
     var summaryLine: String {
-        [branch, sha.isEmpty ? nil : String(sha.prefix(7)), updatedAt.formatted(date: .abbreviated, time: .standard)]
+        [branch, sha.isEmpty ? nil : String(sha.prefix(7)), updatedAt.appFormatted(date: .abbreviated, time: .standard)]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
     }
 
     var displayState: (label: String, symbol: String, tint: Color) {
-        switch conclusion ?? status {
+        Self.presentation(for: conclusion ?? status)
+    }
+
+    static func presentation(for value: String) -> (label: String, symbol: String, tint: Color) {
+        switch value {
         case "success": return ("成功", "checkmark.circle.fill", .green)
-        case "failure": return ("失败", "xmark.circle.fill", .red)
+        case "failure", "error": return ("失败", "xmark.circle.fill", .red)
         case "timed_out": return ("超时", "clock.badge.exclamationmark", .red)
         case "in_progress": return ("进行中", "arrow.triangle.2.circlepath", .blue)
         case "queued", "pending", "requested", "waiting": return ("等待中", "clock", .orange)
@@ -115,7 +120,7 @@ extension GitHubWorkflowRun {
         case "stale": return ("已过期", "clock", .secondary)
         case "neutral": return ("中性", "minus.circle", .secondary)
         case "completed": return ("已结束", "stop.circle", .secondary)
-        default: return (conclusion ?? status, "circle", .secondary)
+        default: return (value, "circle", .secondary)
         }
     }
 }

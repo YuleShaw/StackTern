@@ -15,38 +15,38 @@ struct DomainsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !client.allowsChanges {
-                Label("当前为只读。要修改域名，请在「账号」中重新授权并选择「管理域名」。",
+                Label(L10n.text("当前为只读。要修改域名，请在「账号」中重新授权并选择「管理域名」。"),
                       systemImage: "lock").font(.callout).foregroundStyle(.secondary)
             }
             HStack {
-                Picker("资源", selection: $showBindings) {
-                    Text("DNS 记录").tag(false)
-                    Text("Worker 自定义域名").tag(true)
+                Picker(L10n.text("资源"), selection: $showBindings) {
+                    Text(L10n.text("DNS 记录")).tag(false)
+                    Text(L10n.text("Worker 自定义域名")).tag(true)
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
                 Spacer()
                 if !showBindings {
-                    Button { addingZone = true } label: { Label("新增域名区域", systemImage: "plus") }
+                    Button { addingZone = true } label: { Label(L10n.text("新增域名区域"), systemImage: "plus") }
                         .disabled(!client.allowsChanges)
                 }
                 Button { revision += 1 } label: { Image(systemName: "arrow.clockwise") }
-                    .help("刷新域名列表").accessibilityLabel("刷新域名列表")
+                    .help(L10n.text("刷新域名列表")).accessibilityLabel(L10n.text("刷新域名列表"))
             }
             if let zoneError {
-                Label("域名区域读取失败 · " + zoneError, systemImage: "exclamationmark.triangle")
+                Label(L10n.text("域名区域读取失败 · ") + L10n.message(zoneError), systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.secondary).font(.callout).textSelection(.enabled)
             }
             if showBindings {
                 BindingList(client: client, zones: zones, workerNames: workerNames, refresh: revision)
             } else if loadingZones && zones.isEmpty {
-                ProgressView("正在读取域名区域…")
+                ProgressView(L10n.text("正在读取域名区域…"))
             } else if zones.isEmpty {
                 if zoneError == nil {
-                    ContentUnavailableView("当前账号没有可见的区域", systemImage: "globe",
-                        description: Text("请检查账号授权的 Zone 读取权限和区域范围。"))
+                    ContentUnavailableView(L10n.text("当前账号没有可见的区域"), systemImage: "globe",
+                        description: Text(L10n.text("请检查账号授权的 Zone 读取权限和区域范围。")))
                 }
             } else {
-                Picker("域名区域", selection: $zoneID) {
+                Picker(L10n.text("域名区域"), selection: $zoneID) {
                     ForEach(zones) { Text($0.name).tag($0.id) }
                 }
                 if let zone = zones.first(where: { $0.id == zoneID }) {
@@ -90,7 +90,7 @@ private struct ZoneStatus: View {
         VStack(alignment: .leading, spacing: 5) {
             Text("\(zone.name) · \(zone.status)").font(.callout.weight(.semibold))
             if zone.status == "pending", zone.type == "full" {
-                Text("待激活。请先核对 DNS 记录，再到域名注册商处设置以下名称服务器。")
+                Text(L10n.text("待激活。请先核对 DNS 记录，再到域名注册商处设置以下名称服务器。"))
                     .font(.callout).foregroundStyle(.secondary)
             }
             if let servers = zone.name_servers, !servers.isEmpty {
@@ -113,24 +113,24 @@ private struct ZoneAdder: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
-            Text("新增域名区域").font(.title2.bold())
-            LabeledContent("账号 ID", value: client.accountID).font(.caption).foregroundStyle(.secondary)
+            Text(L10n.text("新增域名区域")).font(.title2.bold())
+            LabeledContent(L10n.text("账号 ID"), value: client.accountID).font(.caption).foregroundStyle(.secondary)
             if let verified {
-                Label("已从 Cloudflare 读回区域", systemImage: "checkmark.circle")
+                Label(L10n.text("已从 Cloudflare 读回区域"), systemImage: "checkmark.circle")
                 ZoneStatus(zone: verified)
             } else if let name {
-                LabeledContent("根域名", value: name)
-                LabeledContent("接入类型", value: "完整 DNS 托管")
+                LabeledContent(L10n.text("根域名"), value: name)
+                LabeledContent(L10n.text("接入类型"), value: L10n.text("完整 DNS 托管"))
             } else {
-                TextField("已持有的根域名，例如 example.com", text: $input).textFieldStyle(.roundedBorder)
+                TextField(L10n.text("已持有的根域名，例如 example.com"), text: $input).textFieldStyle(.roundedBorder)
             }
-            if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            if let error { Text(L10n.message(error)).foregroundStyle(.red).textSelection(.enabled) }
             HStack {
-                Button(created == nil ? "取消" : "关闭") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(created == nil ? L10n.text("取消") : L10n.text("关闭")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                if name != nil && created == nil { Button("返回编辑") { name = nil; error = nil } }
+                if name != nil && created == nil { Button(L10n.text("返回编辑")) { name = nil; error = nil } }
                 if verified == nil {
-                    Button(name == nil ? "预览区域" : (created == nil ? "确认新增" : "重新读取")) {
+                    Button(name == nil ? L10n.text("预览区域") : (created == nil ? L10n.text("确认新增") : L10n.text("重新读取"))) {
                         if let name {
                             busy = true
                             Task {
@@ -148,7 +148,7 @@ private struct ZoneAdder: View {
                                     didCreate(detail)
                                     error = nil
                                 } catch {
-                                    self.error = created == nil ? domainWriteMessage(error) : "区域已创建，回读失败。\(error.localizedDescription)"
+                                    self.error = created == nil ? domainWriteMessage(error) : L10n.text("区域已创建，回读失败。\(L10n.message(error.localizedDescription))")
                                 }
                             }
                         } else {
@@ -157,7 +157,7 @@ private struct ZoneAdder: View {
                             guard labels.count >= 2, host.utf8.count <= 253, labels.allSatisfy({ label in
                                 !label.isEmpty && label.utf8.count <= 63 && label.first != "-" && label.last != "-"
                                     && label.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
-                            }) else { error = "请输入完整的域名，例如 example.com。"; return }
+                            }) else { error = L10n.text("请输入完整的域名，例如 example.com。"); return }
                             name = host
                             error = nil
                         }
@@ -184,9 +184,9 @@ private struct DomainResultList<Item: Identifiable, ItemRow: View>: View {
 
     var body: some View {
         if let error {
-            Text(error).foregroundStyle(.red).textSelection(.enabled)
+            Text(L10n.message(error)).foregroundStyle(.red).textSelection(.enabled)
         } else if loading {
-            ProgressView("正在读取…")
+            ProgressView(L10n.text("正在读取…"))
         } else if items.isEmpty {
             ContentUnavailableView(emptyTitle, systemImage: "globe")
         } else {
@@ -210,14 +210,14 @@ private struct DNSList: View {
 
     var body: some View {
         HStack {
-            Text("\(records.count) 条记录").foregroundStyle(.secondary)
+            Text(L10n.text("\(records.count) 条记录")).foregroundStyle(.secondary)
             Spacer()
             Button { editor = DomainEditorTarget(item: nil) } label: {
-                Label("新增记录", systemImage: "plus")
+                Label(L10n.text("新增记录"), systemImage: "plus")
             }.disabled(!client.allowsChanges)
         }
-        if let saved { Text(saved).foregroundStyle(.secondary).font(.caption) }
-        DomainResultList(items: records, loading: loading, error: error, emptyTitle: "还没有 DNS 记录") { record in
+        if let saved { Text(L10n.message(saved)).foregroundStyle(.secondary).font(.caption) }
+        DomainResultList(items: records, loading: loading, error: error, emptyTitle: L10n.text("还没有 DNS 记录")) { record in
             HStack(spacing: 10) {
                 Text(record.type).font(.system(.caption, design: .monospaced)).frame(width: 55, alignment: .leading)
                 VStack(alignment: .leading, spacing: 3) {
@@ -228,10 +228,10 @@ private struct DNSList: View {
                 }
                 Spacer()
                 if record.proxied == true {
-                    Image(systemName: "cloud.fill").foregroundStyle(.orange).help("Cloudflare 代理已开启")
+                    Image(systemName: "cloud.fill").foregroundStyle(.orange).help(L10n.text("Cloudflare 代理已开启"))
                 }
                 if EditableDNSKind(rawValue: record.type) != nil {
-                    Button("编辑") { editor = DomainEditorTarget(item: record) }.buttonStyle(.borderless)
+                    Button(L10n.text("编辑")) { editor = DomainEditorTarget(item: record) }.buttonStyle(.borderless)
                         .disabled(!client.allowsChanges)
                 }
             }
@@ -244,13 +244,13 @@ private struct DNSList: View {
                 try Task.checkCancellation()
                 records = result
                 if let lastWrite {
-                    saved = result.contains(lastWrite) ? "已回读确认 · \(lastWrite.type) \(lastWrite.name)"
-                        : "写入已受理，列表尚未显示相同的记录，请刷新核对。"
+                    saved = result.contains(lastWrite) ? L10n.text("已回读确认 · \(lastWrite.type) \(lastWrite.name)")
+                        : L10n.text("写入已受理，列表尚未显示相同的记录，请刷新核对。")
                 }
             } catch {
                 guard !Task.isCancelled else { return }
                 records = []
-                if lastWrite != nil { saved = "写入已受理，列表回读失败。" }
+                if lastWrite != nil { saved = L10n.text("写入已受理，列表回读失败。") }
                 self.error = error.localizedDescription
             }
             loading = false
@@ -258,7 +258,7 @@ private struct DNSList: View {
         .sheet(item: $editor) { target in
             DNSEditor(client: client, zone: zone, record: target.item) { record in
                 lastWrite = record
-                saved = "写入已受理，正在回读 \(record.name)…"
+                saved = L10n.text("写入已受理，正在回读 \(record.name)…")
                 writes += 1
                 editor = nil
             }
@@ -283,28 +283,28 @@ private struct BindingList: View {
 
     var body: some View {
         HStack {
-            Text("\(bindings.count) 个绑定").foregroundStyle(.secondary)
+            Text(L10n.text("\(bindings.count) 个绑定")).foregroundStyle(.secondary)
             Spacer()
-            Button { editor = DomainEditorTarget(item: nil) } label: { Label("绑定域名", systemImage: "plus") }
+            Button { editor = DomainEditorTarget(item: nil) } label: { Label(L10n.text("绑定域名"), systemImage: "plus") }
                 .disabled(!client.allowsChanges || activeZones.isEmpty || workerNames.isEmpty || loading || error != nil)
-                .help("需要可用的域名区域和 Worker")
+                .help(L10n.text("需要可用的域名区域和 Worker"))
         }
-        if let saved { Text(saved).foregroundStyle(.secondary).font(.caption) }
-        DomainResultList(items: bindings, loading: loading, error: error, emptyTitle: "还没有 Worker 自定义域名") { binding in
+        if let saved { Text(L10n.message(saved)).foregroundStyle(.secondary).font(.caption) }
+        DomainResultList(items: bindings, loading: loading, error: error, emptyTitle: L10n.text("还没有 Worker 自定义域名")) { binding in
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(binding.hostname).fontWeight(.medium).textSelection(.enabled)
                     Text(binding.service).foregroundStyle(.secondary).font(.callout)
                 }
                 Spacer()
-                if binding.enabled == false { Text("仅预览").foregroundStyle(.secondary).font(.caption) }
+                if binding.enabled == false { Text(L10n.text("仅预览")).foregroundStyle(.secondary).font(.caption) }
                 if binding.canChangeService {
-                    Button("更换 Worker") { editor = DomainEditorTarget(item: binding) }
+                    Button(L10n.text("更换 Worker")) { editor = DomainEditorTarget(item: binding) }
                         .buttonStyle(.borderless)
                         .disabled(!client.allowsChanges || !activeZones.contains { $0.id == binding.zone_id } || workerNames.isEmpty)
                 } else if let environment = binding.environment {
-                    Text("\(environment) · 只读").foregroundStyle(.secondary).font(.caption)
-                        .help("旧版 Service Environment 绑定请在 Cloudflare 控制台修改")
+                    Text(L10n.text("\(environment) · 只读")).foregroundStyle(.secondary).font(.caption)
+                        .help(L10n.text("旧版 Service Environment 绑定请在 Cloudflare 控制台修改"))
                 }
             }
         }
@@ -319,13 +319,13 @@ private struct BindingList: View {
                     let confirmed = result.contains {
                         $0.id == lastWrite.id && $0.hostname == lastWrite.hostname && $0.service == lastWrite.service
                     }
-                    saved = confirmed ? "已回读确认 · \(lastWrite.hostname) → \(lastWrite.service)"
-                        : "绑定已受理，列表尚未显示目标 Worker，请刷新核对。"
+                    saved = confirmed ? L10n.text("已回读确认 · \(lastWrite.hostname) → \(lastWrite.service)")
+                        : L10n.text("绑定已受理，列表尚未显示目标 Worker，请刷新核对。")
                 }
             } catch {
                 guard !Task.isCancelled else { return }
                 bindings = []
-                if lastWrite != nil { saved = "绑定已受理，列表回读失败。" }
+                if lastWrite != nil { saved = L10n.text("绑定已受理，列表回读失败。") }
                 self.error = error.localizedDescription
             }
             loading = false
@@ -334,7 +334,7 @@ private struct BindingList: View {
             BindingEditor(client: client, binding: target.item, zones: activeZones, workerNames: workerNames,
                           knownHostnames: Set(bindings.map { $0.hostname.lowercased() })) { binding in
                 lastWrite = binding
-                saved = "绑定已受理，正在回读 \(binding.hostname)…"
+                saved = L10n.text("绑定已受理，正在回读 \(binding.hostname)…")
                 writes += 1
                 editor = nil
             }
@@ -373,50 +373,50 @@ private struct DNSEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
-            Text(record == nil ? "新增 DNS 记录" : "编辑 DNS 记录").font(.title2.bold())
-            LabeledContent("区域", value: zone.name)
-            LabeledContent("账号 ID", value: client.accountID).font(.caption).foregroundStyle(.secondary)
+            Text(record == nil ? L10n.text("新增 DNS 记录") : L10n.text("编辑 DNS 记录")).font(.title2.bold())
+            LabeledContent(L10n.text("区域"), value: zone.name)
+            LabeledContent(L10n.text("账号 ID"), value: client.accountID).font(.caption).foregroundStyle(.secondary)
             if let preview {
                 Divider()
-                LabeledContent("主机名", value: preview.name)
-                LabeledContent("类型", value: preview.type)
-                LabeledContent("记录值") { ScrollView { Text(preview.content).textSelection(.enabled) }.frame(maxHeight: 90) }
-                LabeledContent("TTL", value: preview.ttl == 1 ? "自动" : "\(preview.ttl) 秒")
-                if let value = preview.proxied { LabeledContent("Cloudflare 代理", value: value ? "开启" : "关闭") }
-                if let value = preview.priority { LabeledContent("优先级", value: String(value)) }
+                LabeledContent(L10n.text("主机名"), value: preview.name)
+                LabeledContent(L10n.text("类型"), value: preview.type)
+                LabeledContent(L10n.text("记录值")) { ScrollView { Text(preview.content).textSelection(.enabled) }.frame(maxHeight: 90) }
+                LabeledContent("TTL", value: preview.ttl == 1 ? L10n.text("自动") : L10n.text("\(preview.ttl) 秒"))
+                if let value = preview.proxied { LabeledContent(L10n.text("Cloudflare 代理"), value: value ? L10n.text("开启") : L10n.text("关闭")) }
+                if let value = preview.priority { LabeledContent(L10n.text("优先级"), value: String(value)) }
             } else {
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 12) {
                     GridRow {
-                        Text("类型")
-                        Picker("类型", selection: $kind) {
+                        Text(L10n.text("类型"))
+                        Picker(L10n.text("类型"), selection: $kind) {
                             ForEach(EditableDNSKind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }.labelsHidden().disabled(record != nil)
                     }
-                    GridRow { Text("主机名"); TextField("www.\(zone.name) 或 @", text: $name) }
-                    GridRow { Text("记录值"); TextField("记录内容", text: $content, axis: .vertical).lineLimit(1...4) }
+                    GridRow { Text(L10n.text("主机名")); TextField(L10n.text("www.\(zone.name) 或 @"), text: $name) }
+                    GridRow { Text(L10n.text("记录值")); TextField(L10n.text("记录内容"), text: $content, axis: .vertical).lineLimit(1...4) }
                     if kind == .mx {
-                        GridRow { Text("优先级"); TextField("10", text: $priority) }
+                        GridRow { Text(L10n.text("优先级")); TextField("10", text: $priority) }
                     }
                     if kind.supportsProxy {
                         GridRow {
-                            Text("代理")
-                            Toggle("通过 Cloudflare 代理", isOn: $proxied)
+                            Text(L10n.text("代理"))
+                            Toggle(L10n.text("通过 Cloudflare 代理"), isOn: $proxied)
                                 .disabled(record?.proxiable == false)
                         }
                     }
                     GridRow {
                         Text("TTL")
-                        if kind.supportsProxy && proxied { Text("自动") }
-                        else { TextField("秒，1 为自动", text: $ttl) }
+                        if kind.supportsProxy && proxied { Text(L10n.text("自动")) }
+                        else { TextField(L10n.text("秒，1 为自动"), text: $ttl) }
                     }
                 }.textFieldStyle(.roundedBorder)
             }
-            if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            if let error { Text(L10n.message(error)).foregroundStyle(.red).textSelection(.enabled) }
             HStack {
-                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L10n.text("取消")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                if preview != nil { Button("返回编辑") { preview = nil; error = nil } }
-                Button(preview == nil ? "预览变更" : (saving ? "正在保存…" : "确认保存")) {
+                if preview != nil { Button(L10n.text("返回编辑")) { preview = nil; error = nil } }
+                Button(preview == nil ? L10n.text("预览变更") : (saving ? L10n.text("正在保存…") : L10n.text("确认保存"))) {
                     if let preview {
                         saving = true
                         Task {
@@ -468,33 +468,33 @@ private struct BindingEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
-            Text(binding == nil ? "绑定 Worker 自定义域名" : "更换域名的 Worker").font(.title2.bold())
-            LabeledContent("账号 ID", value: client.accountID).font(.caption).foregroundStyle(.secondary)
+            Text(binding == nil ? L10n.text("绑定 Worker 自定义域名") : L10n.text("更换域名的 Worker")).font(.title2.bold())
+            LabeledContent(L10n.text("账号 ID"), value: client.accountID).font(.caption).foregroundStyle(.secondary)
             if let preview {
                 Divider()
-                LabeledContent("域名", value: preview.hostname)
-                if let binding { LabeledContent("当前 Worker", value: binding.service) }
-                LabeledContent("目标 Worker", value: preview.service)
-                Text(binding?.enabled == false ? "此绑定当前仅用于预览子域名。" : "保存后，Cloudflare 会将该主机名的请求路由至目标 Worker。")
+                LabeledContent(L10n.text("域名"), value: preview.hostname)
+                if let binding { LabeledContent(L10n.text("当前 Worker"), value: binding.service) }
+                LabeledContent(L10n.text("目标 Worker"), value: preview.service)
+                Text(binding?.enabled == false ? L10n.text("此绑定当前仅用于预览子域名。") : L10n.text("保存后，Cloudflare 会将该主机名的请求路由至目标 Worker。"))
                     .foregroundStyle(.secondary)
             } else {
-                Picker("域名区域", selection: $zoneID) {
+                Picker(L10n.text("域名区域"), selection: $zoneID) {
                     ForEach(zones) { Text($0.name).tag($0.id) }
                 }.disabled(binding != nil)
-                LabeledContent("主机名") {
-                    TextField("完整域名或 @", text: $hostname).textFieldStyle(.roundedBorder).disabled(binding != nil)
+                LabeledContent(L10n.text("主机名")) {
+                    TextField(L10n.text("完整域名或 @"), text: $hostname).textFieldStyle(.roundedBorder).disabled(binding != nil)
                 }
-                Picker("目标 Worker", selection: $worker) {
-                    Text("选择 Worker").tag("")
+                Picker(L10n.text("目标 Worker"), selection: $worker) {
+                    Text(L10n.text("选择 Worker")).tag("")
                     ForEach(workerNames, id: \.self) { Text($0).tag($0) }
                 }
             }
-            if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            if let error { Text(L10n.message(error)).foregroundStyle(.red).textSelection(.enabled) }
             HStack {
-                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L10n.text("取消")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                if preview != nil { Button("返回编辑") { preview = nil; error = nil } }
-                Button(preview == nil ? "预览变更" : (saving ? "正在保存…" : "确认绑定")) {
+                if preview != nil { Button(L10n.text("返回编辑")) { preview = nil; error = nil } }
+                Button(preview == nil ? L10n.text("预览变更") : (saving ? L10n.text("正在保存…") : L10n.text("确认绑定"))) {
                     if let preview {
                         saving = true
                         Task {
@@ -505,7 +505,7 @@ private struct BindingEditor: View {
                         do {
                             let change = try WorkerDomainChange(hostname: hostname, service: worker, zone: zone, existing: binding)
                             guard binding != nil || !knownHostnames.contains(change.hostname) else {
-                                throw DomainInputError("此域名已绑定 Worker，请从列表选择“更换 Worker”。")
+                                throw DomainInputError(L10n.text("此域名已绑定 Worker，请从列表选择“更换 Worker”。"))
                             }
                             preview = change
                             error = nil
@@ -523,7 +523,7 @@ private struct BindingEditor: View {
 
 private func domainWriteMessage(_ error: Error) -> String {
     if error is URLError || error is DecodingError {
-        return "\(error.localizedDescription) 保存结果待确认，请关闭编辑窗口，刷新列表后核对。"
+        return L10n.text("\(L10n.message(error.localizedDescription)) 保存结果待确认，请关闭编辑窗口，刷新列表后核对。")
     }
     return error.localizedDescription
 }

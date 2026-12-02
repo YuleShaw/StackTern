@@ -91,13 +91,13 @@ struct BuildBadge: View {
 
     var body: some View {
         if let issue {
-            Label("读取失败", systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.orange).help(issue)
+            Label(L10n.text("读取失败"), systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orange).help(L10n.message(issue))
         } else if let build {
-            Label(build.state.label, systemImage: build.state.icon)
+            Label(L10n.message(build.state.label), systemImage: build.state.icon)
                 .foregroundStyle(build.state.color)
         } else {
-            Label("无构建记录", systemImage: "minus.circle").foregroundStyle(.secondary)
+            Label(L10n.text("无构建记录"), systemImage: "minus.circle").foregroundStyle(.secondary)
         }
     }
 }
@@ -105,7 +105,7 @@ struct BuildBadge: View {
 private func workerDate(_ raw: String) -> String {
     let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
     let date = (try? fractional.parse(raw)) ?? (try? Date.ISO8601FormatStyle().parse(raw))
-    return date?.formatted(date: .abbreviated, time: .standard) ?? raw
+    return date?.appFormatted(date: .abbreviated, time: .standard) ?? raw
 }
 
 extension WorkerBuild {
@@ -146,10 +146,10 @@ struct WorkersView: View {
             HStack(spacing: 12) {
                 WorkerSearchField(text: $query)
                     .frame(minWidth: 110, maxWidth: .infinity).frame(height: 24)
-                Picker("构建状态", selection: $filter) {
-                    Text("全部 \(model.workers.count)").tag(0)
-                    Text("失败 \(model.failureCount)").tag(1)
-                    Text("进行中 \(model.activeCount)").tag(2)
+                Picker(L10n.text("构建状态"), selection: $filter) {
+                    Text(L10n.text("全部 \(model.workers.count)")).tag(0)
+                    Text(L10n.text("失败 \(model.failureCount)")).tag(1)
+                    Text(L10n.text("进行中 \(model.activeCount)")).tag(2)
                 }
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
                 Button {
@@ -158,24 +158,24 @@ struct WorkersView: View {
                     Image(systemName: "arrow.clockwise")
                 }
                 .buttonStyle(.bordered).disabled(model.loading)
-                .help("刷新构建状态").accessibilityLabel("刷新构建状态")
+                .help(L10n.text("刷新构建状态")).accessibilityLabel(L10n.text("刷新构建状态"))
             }
             .padding(.horizontal, 18).padding(.vertical, 12)
             Divider()
             if let error = model.error {
-                Label("刷新失败 · \(error)", systemImage: "exclamationmark.triangle")
+                Label(L10n.text("刷新失败 · \(L10n.message(error))"), systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(.red).textSelection(.enabled)
                     .padding(.horizontal, 18).padding(.top, 10)
             }
             if model.unreadableCount > 0 {
-                Label("\(model.unreadableCount) 个 Worker 的构建状态读取失败", systemImage: "exclamationmark.circle")
+                Label(L10n.text("\(model.unreadableCount) 个 Worker 的构建状态读取失败"), systemImage: "exclamationmark.circle")
                     .font(.callout).foregroundStyle(.secondary)
                     .padding(.horizontal, 18).padding(.top, 10)
             }
 
             if filteredWorkers.isEmpty {
                 if model.loading {
-                    ProgressView("正在读取 Workers…").controlSize(.small)
+                    ProgressView(L10n.text("正在读取 Workers…")).controlSize(.small)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ContentUnavailableView(emptyMessage,
@@ -208,18 +208,18 @@ struct WorkersView: View {
                         .contentShape(Rectangle())
                     }
                     .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-                    .buttonStyle(.plain).help("查看 \(worker.name) 的构建与部署")
+                    .buttonStyle(.plain).help(L10n.text("查看 \(worker.name) 的构建与部署"))
                 }.listStyle(.inset)
             }
             Divider()
             HStack(spacing: 8) {
-                Text("\(filteredWorkers.count) 个 Worker").monospacedDigit()
+                Text(L10n.text("\(filteredWorkers.count) 个 Worker")).monospacedDigit()
                 Spacer()
                 if model.loading {
                     ProgressView().controlSize(.mini)
                 }
                 if let date = model.lastUpdated {
-                    Text("更新于 \(date.formatted(date: .omitted, time: .standard))").monospacedDigit()
+                    Text(L10n.text("更新于 \(date.appFormatted(date: .omitted, time: .standard))")).monospacedDigit()
                 }
             }
             .font(.caption).foregroundStyle(.secondary)
@@ -229,9 +229,9 @@ struct WorkersView: View {
     }
 
     private var emptyMessage: String {
-        if model.loading { return "正在读取 Workers…" }
-        if model.error != nil && model.workers.isEmpty { return "暂时无法读取 Worker 列表" }
-        return model.workers.isEmpty ? "此账号没有可见的 Worker" : "没有匹配的 Worker"
+        if model.loading { return L10n.text("正在读取 Workers…") }
+        if model.error != nil && model.workers.isEmpty { return L10n.text("暂时无法读取 Worker 列表") }
+        return model.workers.isEmpty ? L10n.text("此账号没有可见的 Worker") : L10n.text("没有匹配的 Worker")
     }
 
 
@@ -245,8 +245,8 @@ private struct WorkerSearchField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
-        field.placeholderString = "搜索 Worker 名称"
-        field.setAccessibilityLabel("搜索 Worker 名称")
+        field.placeholderString = L10n.text("搜索 Worker 名称")
+        field.setAccessibilityLabel(L10n.text("搜索 Worker 名称"))
         field.delegate = context.coordinator
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -288,8 +288,8 @@ private struct WorkerDetail: View {
                     .lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(worker.name)
                 Spacer(minLength: 8)
                 Button { revision += 1 } label: { Image(systemName: "arrow.clockwise") }
-                    .disabled(loadingDeployment || loadingHistory).help("刷新详情").accessibilityLabel("刷新详情")
-                Button("完成") { dismiss() }.keyboardShortcut(.cancelAction)
+                    .disabled(loadingDeployment || loadingHistory).help(L10n.text("刷新详情")).accessibilityLabel(L10n.text("刷新详情"))
+                Button(L10n.text("完成")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding(.horizontal, 18).frame(height: 53).background(.bar)
             Divider()
@@ -300,7 +300,7 @@ private struct WorkerDetail: View {
                             if loadingDeployment {
                                 ProgressView().controlSize(.small)
                             } else if let deploymentError {
-                                Text(deploymentError).foregroundStyle(.red)
+                                Text(L10n.message(deploymentError)).foregroundStyle(.red)
                             } else if let deployment {
                                 Text(workerDate(deployment.createdOn)).fontWeight(.medium)
                                 if let source = deployment.source { Text(source).foregroundStyle(.secondary) }
@@ -308,32 +308,32 @@ private struct WorkerDetail: View {
                                     HStack {
                                         Text(version.id.prefix(8)).font(.callout.monospaced())
                                         Spacer()
-                                        Text("\(version.percentage.formatted())% 流量")
+                                        Text(L10n.text("\(version.percentage.formatted())% 流量"))
                                             .font(.callout).monospacedDigit().foregroundStyle(.secondary)
                                     }
                                 }
                             } else {
-                                Text("无部署记录").foregroundStyle(.secondary)
+                                Text(L10n.text("无部署记录")).foregroundStyle(.secondary)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                         .padding(5)
                     } label: {
-                        Label("当前承载流量的部署", systemImage: "arrow.up.to.line").font(.headline)
+                        Label(L10n.text("当前承载流量的部署"), systemImage: "arrow.up.to.line").font(.headline)
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Text("最近构建").font(.headline)
+                            Text(L10n.text("最近构建")).font(.headline)
                             Spacer()
-                            Text("最多 20 条").font(.caption).foregroundStyle(.secondary)
+                            Text(L10n.text("最多 20 条")).font(.caption).foregroundStyle(.secondary)
                         }
                         if loadingHistory {
                             ProgressView().controlSize(.small)
                         } else if let historyError {
-                            Text(historyError).foregroundStyle(.red).textSelection(.enabled)
+                            Text(L10n.message(historyError)).foregroundStyle(.red).textSelection(.enabled)
                         } else if history.isEmpty {
-                            Text("过去 90 天没有 Workers Builds 记录。").foregroundStyle(.secondary)
+                            Text(L10n.text("过去 90 天没有 Workers Builds 记录。")).foregroundStyle(.secondary)
                         } else {
                             LazyVStack(alignment: .leading, spacing: 0) {
                                 ForEach(Array(history.enumerated()), id: \.offset) { _, build in
@@ -367,7 +367,7 @@ private struct WorkerDetail: View {
                 }
                 if let commit = build.git?.commit { Text(commit.prefix(7)).font(.caption.monospaced()) }
                 if let value = build.pullRequest?.url, let url = URL(string: value), url.scheme == "https" {
-                    Link("打开 PR ↗", destination: url).fixedSize()
+                    Link(L10n.text("打开 PR ↗"), destination: url).fixedSize()
                 } else if build.git?.trigger == "pull_request" {
                     Text("PR")
                 }
@@ -396,7 +396,7 @@ private struct WorkerDetail: View {
         loadingHistory = true
         historyError = nil
         guard let tag = worker.tag, !tag.isEmpty else {
-            historyError = "Cloudflare 未返回此 Worker 的 tag。"
+            historyError = L10n.text("Cloudflare 未返回此 Worker 的 tag。")
             loadingHistory = false
             return
         }
@@ -406,7 +406,7 @@ private struct WorkerDetail: View {
             history = builds
         } catch {
             guard !Task.isCancelled else { return }
-            historyError = error.localizedDescription + "。请检查当前授权是否包含 Workers CI Read。"
+            historyError = L10n.message(error.localizedDescription) + L10n.text("。请检查当前授权是否包含 Workers CI Read。")
         }
         loadingHistory = false
     }

@@ -16,17 +16,17 @@ struct TrayView: View {
                         .menuStyle(.borderlessButton)
                         .lineLimit(1).truncationMode(.tail)
                         .frame(maxWidth: 168, alignment: .trailing)
-                        .help(desk.current?.name ?? "切换账号")
+                        .help(desk.current?.name ?? L10n.text("切换账号"))
                 }
                 if desk.showingTrayWorkers {
                     Button { desk.showingTrayWorkers = false } label: {
                         Image(systemName: "house")
-                    }.buttonStyle(.borderless).help("返回首页").accessibilityLabel("返回首页")
+                    }.buttonStyle(.borderless).help(L10n.text("返回首页")).accessibilityLabel(L10n.text("返回首页"))
                 } else {
                     Button { desk.showingTrayWorkers = true } label: {
                         Label("Workers", systemImage: SectionTab.workers.icon)
                     }.buttonStyle(.borderless)
-                    .help("查看 Cloudflare Workers")
+                    .help(L10n.text("查看 Cloudflare Workers"))
                 }
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
@@ -46,11 +46,11 @@ struct TrayView: View {
                 .id(ObjectIdentifier(desk.workers))
             } else {
                 VStack(spacing: 10) {
-                    Text(desk.credentialProblem ?? "连接 Cloudflare 账号即可查看构建状态。")
+                    Text(desk.credentialProblem.map(L10n.message) ?? L10n.text("连接 Cloudflare 账号即可查看构建状态。"))
                         .font(.callout).foregroundStyle(.secondary)
                         .lineLimit(2).multilineTextAlignment(.center)
-                        .help(desk.credentialProblem ?? "")
-                    Button("连接账号") { open(.services) }
+                        .help(desk.credentialProblem.map(L10n.message) ?? "")
+                    Button(L10n.text("连接账号")) { open(.services) }
                         .buttonStyle(.borderedProminent).controlSize(.regular)
                 }
                 .padding(.horizontal, 16)
@@ -59,20 +59,22 @@ struct TrayView: View {
             Divider()
             HStack(spacing: 12) {
                 Button { open(desk.showingTrayWorkers ? .workers : .home) } label: {
-                    Label("管理窗口", systemImage: "macwindow")
+                    Label(L10n.text("管理窗口"), systemImage: "macwindow")
                 }
                 Button { open(.domains) } label: {
-                    Label("域名", systemImage: "globe")
+                    Label(L10n.text("域名"), systemImage: "globe")
                 }.disabled(desk.client == nil)
                 Spacer(minLength: 2)
+                Button { open(.activity) } label: { Image(systemName: "bell") }
+                    .help(L10n.text("通知")).accessibilityLabel(L10n.text("通知"))
                 Button { open(.services) } label: {
                     Image(systemName: "square.stack.3d.up")
                 }
-                .help("服务连接（⌘,）").accessibilityLabel("服务连接").keyboardShortcut(",")
+                .help(L10n.text("服务连接（⌘,）")).accessibilityLabel(L10n.text("服务连接")).keyboardShortcut(",")
                 Button { NSApp.terminate(nil) } label: {
                     Image(systemName: "power")
                 }
-                .help("退出 StackTern").accessibilityLabel("退出 StackTern")
+                .help(L10n.text("退出 StackTern")).accessibilityLabel(L10n.text("退出 StackTern"))
             }
             .font(.callout).buttonStyle(.borderless).controlSize(.small)
             .padding(.horizontal, 14).padding(.vertical, 10)
@@ -124,8 +126,8 @@ private struct TrayBuilds: View {
             HStack(spacing: 7) {
                 Button { focus = .search } label: { Image(systemName: "magnifyingglass") }
                     .buttonStyle(.plain).foregroundStyle(.secondary)
-                    .help("搜索（⌘F）").accessibilityLabel("聚焦搜索框").keyboardShortcut("f")
-                TextField("搜索 Worker 名称", text: $query)
+                    .help(L10n.text("搜索（⌘F）")).accessibilityLabel(L10n.text("聚焦搜索框")).keyboardShortcut("f")
+                TextField(L10n.text("搜索 Worker 名称"), text: $query)
                     .textFieldStyle(.plain).focused($focus, equals: .search)
                     .onSubmit { focus = matches.first.map { .row($0.id) } ?? .search }
                     .onKeyPress(.downArrow) {
@@ -136,7 +138,7 @@ private struct TrayBuilds: View {
                 if !query.isEmpty {
                     Button { query = ""; focus = .search } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).foregroundStyle(.secondary)
-                        .help("清除搜索").accessibilityLabel("清除搜索")
+                        .help(L10n.text("清除搜索")).accessibilityLabel(L10n.text("清除搜索"))
                 }
             }
             .padding(.horizontal, 8).frame(height: 28)
@@ -148,33 +150,33 @@ private struct TrayBuilds: View {
             }
             .padding(.horizontal, 12).padding(.top, 9)
 
-            Picker("筛选构建状态", selection: $filter) {
-                Text("全部 \(model.workers.count)").tag(Filter.all)
-                Text("失败 \(model.failureCount)").tag(Filter.failed)
-                Text("进行中 \(model.activeCount)").tag(Filter.active)
+            Picker(L10n.text("筛选构建状态"), selection: $filter) {
+                Text(L10n.text("全部 \(model.workers.count)")).tag(Filter.all)
+                Text(L10n.text("失败 \(model.failureCount)")).tag(Filter.failed)
+                Text(L10n.text("进行中 \(model.activeCount)")).tag(Filter.active)
             }
             .pickerStyle(.segmented).labelsHidden().controlSize(.small)
             .padding(.horizontal, 12).padding(.top, 8)
 
             HStack(spacing: 7) {
-                Text("最近构建").font(.subheadline.weight(.semibold))
+                Text(L10n.text("最近构建")).font(.subheadline.weight(.semibold))
                 Spacer(minLength: 2)
                 if model.loading {
-                    ProgressView().controlSize(.mini).accessibilityLabel("正在刷新")
+                    ProgressView().controlSize(.mini).accessibilityLabel(L10n.text("正在刷新"))
                 } else if let time = model.lastUpdated {
-                    Text("\(time.formatted(date: .omitted, time: .shortened)) 更新")
+                    Text(L10n.text("\(time.appFormatted(date: .omitted, time: .shortened)) 更新"))
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        .help("每分钟自动刷新")
+                        .help(L10n.text("每分钟自动刷新"))
                 }
                 Button { Task { await model.reload(client: client) } } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless).disabled(model.loading)
-                    .help("刷新构建状态（⌘R）").accessibilityLabel("刷新构建状态").keyboardShortcut("r")
+                    .help(L10n.text("刷新构建状态（⌘R）")).accessibilityLabel(L10n.text("刷新构建状态")).keyboardShortcut("r")
             }
             .padding(.horizontal, 14).padding(.top, 9).padding(.bottom, 5)
 
             if let error = model.error {
-                Label("刷新失败 · \(error)", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.primary).font(.caption).lineLimit(2).help(error)
+                Label(L10n.text("刷新失败 · \(L10n.message(error))"), systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.primary).font(.caption).lineLimit(2).help(L10n.message(error))
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.bottom, 4)
             }
 
@@ -213,13 +215,13 @@ private struct TrayBuilds: View {
     }
 
     private var emptyText: String {
-        if model.lastUpdated == nil { return model.error == nil ? "正在读取 Workers…" : "暂时无法读取 Worker 列表" }
-        if model.workers.isEmpty { return "当前账号没有可见的 Worker" }
-        if !query.isEmpty { return "没有匹配的 Worker" }
+        if model.lastUpdated == nil { return model.error == nil ? L10n.text("正在读取 Workers…") : L10n.text("暂时无法读取 Worker 列表") }
+        if model.workers.isEmpty { return L10n.text("当前账号没有可见的 Worker") }
+        if !query.isEmpty { return L10n.text("没有匹配的 Worker") }
         if model.unreadableCount > 0 {
-            return filter == .failed ? "已读取的构建中没有失败记录" : "已读取的构建中没有进行中的记录"
+            return filter == .failed ? L10n.text("已读取的构建中没有失败记录") : L10n.text("已读取的构建中没有进行中的记录")
         }
-        return filter == .failed ? "没有失败的构建" : "没有进行中的构建"
+        return filter == .failed ? L10n.text("没有失败的构建") : L10n.text("没有进行中的构建")
     }
 
     private func row(_ worker: WorkerScript) -> some View {
@@ -249,8 +251,8 @@ private struct TrayBuilds: View {
             if inside { hovered = worker.id }
             else if hovered == worker.id { hovered = nil }
         }
-        .accessibilityLabel("\(worker.name)，\(issue == nil ? build?.state.label ?? "无构建记录" : "读取失败")")
-        .accessibilityValue(info).accessibilityHint("打开构建历史和当前部署")
-        .help(issue ?? worker.name)
+        .accessibilityLabel("\(worker.name)，\(issue == nil ? build.map { L10n.message($0.state.label) } ?? L10n.text("无构建记录") : L10n.text("读取失败"))")
+        .accessibilityValue(info).accessibilityHint(L10n.text("打开构建历史和当前部署"))
+        .help(issue.map(L10n.message) ?? worker.name)
     }
 }

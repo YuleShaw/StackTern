@@ -1,3 +1,4 @@
+import CloudCore
 import AppKit
 import SwiftUI
 
@@ -23,7 +24,7 @@ final class TrayPanel: NSPanel {
     init<Content: View>(content: Content) {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
-        title = "StackTern 菜单栏"
+        title = L10n.text("StackTern 菜单栏")
         isReleasedWhenClosed = false
         level = .statusBar
         collectionBehavior = [.transient, .moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
@@ -42,7 +43,7 @@ final class TrayPanel: NSPanel {
         backdrop.layer?.masksToBounds = true
         contentView = backdrop
 
-        let host = NSHostingView(rootView: content)
+        let host = NSHostingView(rootView: content.localizedAppRoot())
         // The usable screen rectangle owns the window size, even during async refresh.
         host.sizingOptions = []
         host.frame = backdrop.bounds

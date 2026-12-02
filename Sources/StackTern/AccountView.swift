@@ -1,3 +1,4 @@
+import CloudCore
 import SwiftUI
 
 struct AccountView: View {
@@ -14,14 +15,14 @@ struct AccountView: View {
                 Label("Cloudflare", systemImage: "cloud").font(.headline)
                 Spacer()
                 Button { adding = true } label: {
-                    Label("添加连接", systemImage: "plus")
-                }.controlSize(.small).accessibilityLabel("添加 Cloudflare 连接")
+                    Label(L10n.text("添加连接"), systemImage: "plus")
+                }.controlSize(.small).accessibilityLabel(L10n.text("添加 Cloudflare 连接"))
             }
             if let issue = desk.credentialProblem ?? problem {
-                Text(issue).font(.callout).foregroundStyle(.red).textSelection(.enabled)
+                Text(L10n.message(issue)).font(.callout).foregroundStyle(.red).textSelection(.enabled)
             }
             if desk.profiles.isEmpty {
-                Text("通过浏览器授权或个人 API Token 连接，查看 Worker、R2 存储桶和域名。")
+                Text(L10n.text("通过浏览器授权或个人 API Token 连接，查看 Worker、R2 存储桶和域名。"))
                     .font(.callout).foregroundStyle(.secondary)
             } else {
                 GroupBox {
@@ -43,12 +44,12 @@ struct AccountView: View {
                 .padding(24).frame(width: 530)
         }
         .sheet(item: $editing) { account in formSheet(account) }
-        .alert("从此 Mac 移除 \(removing?.name ?? "")？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { account in
-            Button("取消", role: .cancel) {}
-            Button("移除", role: .destructive) {
+        .alert(L10n.text("从此 Mac 移除 \(removing?.name ?? "")？"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { account in
+            Button(L10n.text("取消"), role: .cancel) {}
+            Button(L10n.text("移除"), role: .destructive) {
                 do { try desk.remove(account) } catch { problem = error.localizedDescription }
             }
-        } message: { _ in Text("此账号将从 StackTern 移除。若同次授权的其他账号仍在使用，凭据会为它们保留。") }
+        } message: { _ in Text(L10n.text("此账号将从 StackTern 移除。若同次授权的其他账号仍在使用，凭据会为它们保留。")) }
     }
 
     private func accountRow(_ account: Account) -> some View {
@@ -59,31 +60,31 @@ struct AccountView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(account.name).font(.headline).lineLimit(1).truncationMode(.middle)
-                    Text(account.grantKey == nil ? "个人 API Token" : (account.management == true ? "浏览器授权 · 管理域名" : "浏览器授权 · 只查看"))
+                    Text(account.grantKey == nil ? L10n.text("个人 API Token") : (account.management == true ? L10n.text("浏览器授权 · 管理域名") : L10n.text("浏览器授权 · 只查看")))
                         .font(.caption).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain).help("查看 \(account.name) 的 Workers\n\(account.id)")
+            }.buttonStyle(.plain).help(L10n.text("查看 \(account.name) 的 Workers\n\(account.id)"))
             if desk.current?.id == account.id {
-                Label("当前", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(Color.accentColor)
+                Label(L10n.text("当前"), systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(Color.accentColor)
             } else {
-                Button("切换") { desk.select(account) }.controlSize(.small)
+                Button(L10n.text("切换")) { desk.select(account) }.controlSize(.small)
             }
             Menu {
-                Button(account.grantKey == nil ? "改用浏览器授权…" : "重新授权或更改权限…") { reconnecting = account }
+                Button(account.grantKey == nil ? L10n.text("改用浏览器授权…") : L10n.text("重新授权或更改权限…")) { reconnecting = account }
                 if account.grantKey == nil {
-                    Button("编辑账号或更新 Token…") { editing = account }
-                    Link("在 Cloudflare 管理 Token 权限", destination: URL(string: "https://dash.cloudflare.com/profile/api-tokens")!)
+                    Button(L10n.text("编辑账号或更新 Token…")) { editing = account }
+                    Link(L10n.text("在 Cloudflare 管理 Token 权限"), destination: URL(string: "https://dash.cloudflare.com/profile/api-tokens")!)
                 }
                 Divider()
-                Button("从此 Mac 移除", role: .destructive) { removing = account }
+                Button(L10n.text("从此 Mac 移除"), role: .destructive) { removing = account }
             } label: { Image(systemName: "ellipsis.circle") }
-            .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("管理 \(account.name)")
+            .menuStyle(.borderlessButton).fixedSize().accessibilityLabel(L10n.text("管理 \(account.name)"))
         }.padding(.horizontal, 5).padding(.vertical, 8)
     }
 
     private func formSheet(_ account: Account?) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(account == nil ? "添加 Cloudflare 账号" : "编辑 Cloudflare 账号")
+            Text(account == nil ? L10n.text("添加 Cloudflare 账号") : L10n.text("编辑 Cloudflare 账号"))
                 .font(.title2.weight(.semibold))
             AccountForm(desk: desk, account: account, sheet: true) {
                 adding = false
@@ -119,52 +120,52 @@ struct AccountForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 17) {
-            Text("每个账号使用独立的个人 API Token，保存在这台 Mac 的登录钥匙串中。")
+            Text(L10n.text("每个账号使用独立的个人 API Token，保存在这台 Mac 的登录钥匙串中。"))
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 6) {
-                Text("本机显示名称").font(.headline)
-                TextField("例如 工作账号", text: $name)
+                Text(L10n.text("本机显示名称")).font(.headline)
+                TextField(L10n.text("例如 工作账号"), text: $name)
             }
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Account ID").font(.headline)
-                    Link("查找账号 ID", destination: URL(string: "https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/")!)
+                    Link(L10n.text("查找账号 ID"), destination: URL(string: "https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/")!)
                         .font(.caption)
                 }
-                TextField("32 位账号 ID", text: $id).disabled(account != nil)
-                if !trimmedID.isEmpty && !validID { Text("Account ID 应为 32 位十六进制字符。").font(.caption).foregroundStyle(.orange) }
+                TextField(L10n.text("32 位账号 ID"), text: $id).disabled(account != nil)
+                if !trimmedID.isEmpty && !validID { Text(L10n.text("Account ID 应为 32 位十六进制字符。")).font(.caption).foregroundStyle(.orange) }
             }
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("个人 API Token").font(.headline)
-                    Link("创建 Token", destination: URL(string: "https://dash.cloudflare.com/profile/api-tokens")!)
+                    Text(L10n.text("个人 API Token")).font(.headline)
+                    Link(L10n.text("创建 Token"), destination: URL(string: "https://dash.cloudflare.com/profile/api-tokens")!)
                         .font(.caption)
                 }
-                SecureField(account == nil ? "粘贴 Token" : "留空沿用已保存的 Token", text: $token)
-                Text("查看构建请在个人资料中创建 Token，并限定到该账号。")
+                SecureField(account == nil ? L10n.text("粘贴 Token") : L10n.text("留空沿用已保存的 Token"), text: $token)
+                Text(L10n.text("查看构建请在个人资料中创建 Token，并限定到该账号。"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            DisclosureGroup("Token 需要哪些权限？", isExpanded: $permissions) {
+            DisclosureGroup(L10n.text("Token 需要哪些权限？"), isExpanded: $permissions) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Worker 列表与部署　Account · Workers Scripts Read")
-                    Text("Git 构建　Account · Workers Builds Configuration Read（Workers CI Read）")
-                    Text("R2 存储桶　Account · Workers R2 Storage Metadata Read 或 Workers R2 Storage Read")
-                    Text("列出站点　Zone · Zone Read")
-                    Text("新增 DNS 区域　Zone · Zone Edit，资源范围需覆盖新区域")
-                    Text("DNS 记录　Zone · DNS Read，编辑时使用 DNS Edit")
-                    Text("Worker 自定义域名　绑定时需要 Workers Scripts Edit 和目标区域的 Workers Routes Write")
+                    Text(L10n.text("Worker 列表与部署　Account · Workers Scripts Read"))
+                    Text(L10n.text("Git 构建　Account · Workers Builds Configuration Read（Workers CI Read）"))
+                    Text(L10n.text("R2 存储桶　Account · Workers R2 Storage Metadata Read 或 Workers R2 Storage Read"))
+                    Text(L10n.text("列出站点　Zone · Zone Read"))
+                    Text(L10n.text("新增 DNS 区域　Zone · Zone Edit，资源范围需覆盖新区域"))
+                    Text(L10n.text("DNS 记录　Zone · DNS Read，编辑时使用 DNS Edit"))
+                    Text(L10n.text("Worker 自定义域名　绑定时需要 Workers Scripts Edit 和目标区域的 Workers Routes Write"))
                 }.font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
             }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(.red).textSelection(.enabled)
+                Text(L10n.message(problem)).font(.callout).foregroundStyle(.red).textSelection(.enabled)
             }
             HStack {
                 if sheet {
-                    Button("取消", action: finish).keyboardShortcut(.cancelAction).disabled(busy)
+                    Button(L10n.text("取消"), action: finish).keyboardShortcut(.cancelAction).disabled(busy)
                 }
                 Spacer()
                 if busy { ProgressView().controlSize(.small) }
-                Button(busy ? "正在验证…" : "验证并保存") {
+                Button(busy ? L10n.text("正在验证…") : L10n.text("验证并保存")) {
                     busy = true
                     problem = nil
                     Task { @MainActor in

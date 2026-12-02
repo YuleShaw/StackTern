@@ -65,10 +65,22 @@ public struct GitHubPulls: Sendable {
         let permissions: Permissions?
     }
 
-    public func settings() async throws -> GitHubPullSettings {
-        async let user = catalog.githubAuthenticatedLogin(apiKey: apiKey)
+    private func verifiedRepository() async throws -> Repo {
         let (repo, _): (Repo, _) = try await catalog.githubRequest(repoURL, apiKey: apiKey, permission: "仓库需要 Metadata 读取权限。")
         guard String(repo.id) == repositoryID else { throw CFError("仓库标识已改变，请刷新仓库列表。") }
+        return repo
+    }
+
+    /// Empty PR lists contain no base repository ID, so verify the repository before treating a list as empty.
+    public func pendingPullNumbers() async throws -> Set<Int> {
+        let pulls = try await openPulls()
+        if pulls.isEmpty { _ = try await verifiedRepository() }
+        return Set(pulls.filter { !$0.draft && $0.state == "open" }.map(\.number))
+    }
+
+    public func settings() async throws -> GitHubPullSettings {
+        async let user = catalog.githubAuthenticatedLogin(apiKey: apiKey)
+        let repo = try await verifiedRepository()
         var methods: [GitHubMergeMethod] = []
         if repo.permissions?.push == true {
             if repo.allow_merge_commit != false { methods.append(.merge) }

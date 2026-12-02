@@ -33,8 +33,8 @@ final class DashboardStore: ObservableObject {
     @Published private(set) var pages: [DashboardPage]
     @Published private(set) var selectedPageID: UUID?
     private let defaults: UserDefaults
-    private let homeKey = "edgeDesk.dashboardHomePins.v1"
-    private let key = "edgeDesk.dashboardPages.v1"
+    private let homeKey = "stacktern.dashboardHomePins.v1"
+    private let key = "stacktern.dashboardPages.v1"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -58,7 +58,7 @@ final class DashboardStore: ObservableObject {
     func save(_ draft: DashboardPage) throws {
         var page = draft
         page.name = page.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !page.name.isEmpty, page.name != "首页",
+        guard !page.name.isEmpty, page.name != "首页", page.name.localizedCaseInsensitiveCompare("Home") != .orderedSame,
               !pages.contains(where: { $0.id != page.id && $0.name.localizedCaseInsensitiveCompare(page.name) == .orderedSame }) else {
             throw ValidationError()
         }

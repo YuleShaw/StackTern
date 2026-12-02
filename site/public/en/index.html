@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fafafe" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171720" media="(prefers-color-scheme: dark)">
+  <meta property="og:site_name" content="StackTern">
+  <link rel="alternate" hreflang="zh-Hans" href="https://yuleshaw.github.io/StackTern/">
+  <link rel="alternate" hreflang="en" href="https://yuleshaw.github.io/StackTern/en/">
+  <meta name="description" content="StackTern is an open-source macOS menu bar app for Cloudflare, GitHub, Neon, Upstash Redis and custom APIs.">
+  <title>StackTern · Cloud projects in your Mac menu bar</title>
+  <link rel="icon" type="image/png" href="../icon.png?v=stacktern">
+  <link rel="apple-touch-icon" href="../icon.png?v=stacktern">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header class="wrap masthead">
+    <a class="brand" href="./" aria-label="StackTern home"><img src="../icon.png?v=stacktern" alt="" width="32" height="32">StackTern</a>
+    <nav aria-label="Main navigation"><a lang="zh-Hans" hreflang="zh-Hans" href="../">简体中文</a><a href="#install">Install</a><a href="https://github.com/YuleShaw/StackTern">GitHub ↗</a></nav>
+  </header>
+  <main>
+    <section class="wrap hero" aria-labelledby="hero-title">
+      <div class="intro">
+        <h1 id="hero-title">One tab for each <span>cloud project</span></h1>
+        <p>Follow Worker builds and GitHub Actions from your Mac menu bar. Keep a project’s repositories, R2 buckets, domains and databases together, even across accounts.</p>
+        <div class="actions">
+          <a class="primary" href="https://github.com/YuleShaw/StackTern/releases/latest/download/StackTern-macOS-arm64.zip"><span aria-hidden="true">↓</span> Download StackTern</a>
+          <a class="secondary" href="https://github.com/YuleShaw/StackTern/releases/latest">Release notes ↗</a>
+        </div>
+        <div class="requirement">Apple Silicon <i></i> macOS 14 or later <i></i> ZIP</div>
+      </div>
+      <figure class="preview">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="./workspace-dark.png">
+          <img src="./workspace.png" alt="A project tab with a GitHub workflow, Cloudflare Workers, R2, Neon and Redis resources" width="1200" height="915">
+        </picture>
+        <figcaption>Project tab · Sample data</figcaption>
+      </figure>
+    </section>
+    <section class="wrap capabilities" aria-label="Features">
+      <article><span class="feature-icon" aria-hidden="true">↔</span><h2>Connect accounts</h2><p>Connect Cloudflare, GitHub, Neon, Upstash Redis or a custom API. Switch accounts and renew access in one place. Keys you enter are stored in the macOS Keychain.</p></article>
+      <article><span class="feature-icon" aria-hidden="true">⌁</span><h2>Follow builds and PRs</h2><p>See the branch, commit and result of a Worker build. Turn on desktop alerts and click a build or pull request notification to view its activity.</p></article>
+      <article><span class="feature-icon" aria-hidden="true">▦</span><h2>Group by project</h2><p>Choose what appears on Home or create a project tab. Each resource stays linked to its original account when you switch to another.</p></article>
+    </section>
+    <section class="guide" id="install" aria-labelledby="guide-title">
+      <div class="wrap guidance">
+        <div class="guide-title"><h2 id="guide-title">Install on your Mac</h2><a href="https://github.com/YuleShaw/StackTern/blob/main/README.en.md">Source and build instructions ↗</a></div>
+        <ol>
+          <li><h3>Verify the download</h3><p>Save the ZIP and the <a href="https://github.com/YuleShaw/StackTern/releases/latest/download/SHA256SUMS.txt">checksum file</a> in the same folder. From that folder, run</p><code>shasum -a 256 -c SHA256SUMS.txt</code></li>
+          <li><h3>Move StackTern to Applications</h3><p>After verification returns OK, unzip the app. The release uses an ad hoc signature and has not been notarized by Apple. If macOS blocks it, verify its source and use Open Anyway in System Settings → Privacy &amp; Security.</p></li>
+          <li><h3>Connect a service</h3><p>Open the management window from the menu bar and select the connections page. Add an account, then choose resources for Home or create a project tab.</p></li>
+        </ol>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap"><span>StackTern</span><small>Independent open-source project · MIT license</small><a href="https://github.com/YuleShaw/StackTern/issues">Report an issue ↗</a></footer>
+</body>
+</html>

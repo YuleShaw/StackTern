@@ -46,7 +46,7 @@ struct DashboardStoreTests {
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let legacy = #"[{"id":"4D57A23C-85E3-4318-AF68-2D07CA512B30","name":"Production","pins":[{"source":{"cloudflare":{"_0":"demo"}},"resourceID":"api"}]}]"#
-        defaults.set(Data(legacy.utf8), forKey: "edgeDesk.dashboardPages.v1")
+        defaults.set(Data(legacy.utf8), forKey: "stacktern.dashboardPages.v1")
         let store = DashboardStore(defaults: defaults)
         #expect(store.homePins == nil)
         #expect(store.pages.first?.pins == [.init(source: .cloudflare("demo"), resourceID: "api")])

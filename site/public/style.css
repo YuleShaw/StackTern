@@ -65,3 +65,7 @@ footer { padding-block: 23px; display: flex; align-items: baseline; gap: 15px; c
   .preview figcaption { color: #dbd7e8 }
   code { color: #e0dafb; background: #343141 }
 }
+@media(max-width: 420px) {
+  .masthead { flex-wrap: wrap; column-gap: 10px; row-gap: 6px; padding-block: 12px }
+  .masthead nav { gap: 12px; font-size: 12px }
+}

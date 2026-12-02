@@ -23,7 +23,7 @@ private struct CredentialError: LocalizedError {
 }
 
 enum Tokens {
-    static let cloudflare = "local.edgedesk.cloudflare"
+    static let cloudflare = AppIdentity.keychain("cloudflare")
     private static func query(_ account: String, service: String) -> [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: service,
          kSecAttrAccount: account, kSecAttrSynchronizable: false]
@@ -67,11 +67,13 @@ enum SectionTab: String, CaseIterable {
     case workers = "Workers"
     case domains = "域名管理"
     case services = "服务连接"
+    case activity = "通知"
 
     var icon: String {
         switch self {
         case .home: return "house"
         case .services: return "square.stack.3d.up"
+        case .activity: return "bell"
         case .workers: return "bolt.horizontal.circle"
         case .domains: return "globe"
         }
@@ -85,6 +87,7 @@ final class Desk: ObservableObject {
     @Published private(set) var client: CFClient?
     @Published private(set) var workers = WorkersModel()
     @Published private(set) var credentialProblem: String?
+    let activity = ActivityMonitor()
     let dashboard = DashboardStore()
     let services = ExternalServices()
     @Published var pullRoute: GitHubPullRoute?
@@ -96,9 +99,8 @@ final class Desk: ObservableObject {
     private var sessions: [String: BrowserSession] = [:]
 
     init() {
-        let savedAccounts: [Account] = (UserDefaults.standard.data(forKey: "accounts")
-            .flatMap { try? JSONDecoder().decode([Account].self, from: $0) }) ?? []
-        profiles = savedAccounts
+        do { profiles = try AccountList.read([Account].self, key: "accounts", defaults: .standard) }
+        catch { profiles = []; credentialProblem = error.localizedDescription }
         let saved = UserDefaults.standard.string(forKey: "selectedAccount")
         if let account = profiles.first(where: { $0.id == saved }) ?? profiles.first { select(account) }
     }
@@ -214,6 +216,7 @@ final class Desk: ObservableObject {
         // Check the same account-scoped resource that will appear in the overview.
         let _: [WorkerScript] = try await connection.get(["accounts", account.id, "workers", "scripts"])
         try Task.checkCancellation()
+        try AccountList.check(profiles, key: "accounts", defaults: .standard)
         if !newToken.isEmpty { try Tokens.save(Data(token.utf8), for: account.id) }
         var updated = profiles.filter { $0.id != account.id }
         updated.append(account)
@@ -225,6 +228,7 @@ final class Desk: ObservableObject {
 
     func bind(_ selected: [CloudAccount], grant: CloudGrant, management: Bool) throws {
         guard !selected.isEmpty else { return }
+        try AccountList.check(profiles, key: "accounts", defaults: .standard)
         let key = "oauth-" + UUID().uuidString
         let ids = Set(selected.map(\.id))
         let replaced = profiles.filter { ids.contains($0.id) }
@@ -255,6 +259,7 @@ final class Desk: ObservableObject {
     }
 
     func remove(_ account: Account) throws {
+        try AccountList.check(profiles, key: "accounts", defaults: .standard)
         let next = profiles.filter { $0.id != account.id }
         try releaseCredential(of: account, keeping: next)
         try persist(next)

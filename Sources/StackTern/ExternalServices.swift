@@ -8,7 +8,7 @@ extension ServiceKind {
         case .github: return "GitHub"
         case .neon: return "Neon"
         case .upstash: return "Upstash Redis"
-        case .custom: return "自定义 API"
+        case .custom: return L10n.text("自定义 API")
         }
     }
 
@@ -27,10 +27,10 @@ extension ServiceKind {
 
     var resourceTitle: String {
         switch self {
-        case .github: return "仓库"
-        case .neon: return "项目"
-        case .upstash: return "数据库"
-        case .custom: return "条目"
+        case .github: return L10n.text("仓库")
+        case .neon: return L10n.text("项目")
+        case .upstash: return L10n.text("数据库")
+        case .custom: return L10n.text("条目")
         }
     }
 }
@@ -61,9 +61,9 @@ struct ServiceCredentials {
     var remove: (String) throws -> Void
 
     static let keychain = ServiceCredentials(
-        read: { try Tokens.data($0, service: "local.edgedesk.services") },
-        write: { try Tokens.save($1, for: $0, service: "local.edgedesk.services") },
-        remove: { try Tokens.remove($0, service: "local.edgedesk.services") }
+        read: { try Tokens.data($0, service: AppIdentity.keychain("services")) },
+        write: { try Tokens.save($1, for: $0, service: AppIdentity.keychain("services")) },
+        remove: { try Tokens.remove($0, service: AppIdentity.keychain("services")) }
     )
 }
 
@@ -83,6 +83,7 @@ struct ServiceFormError: LocalizedError {
 final class ExternalServices: ObservableObject {
     typealias Loader = (ServiceKind, ServiceConfig, String) async throws -> [ServiceResource]
     @Published private(set) var profiles: [ServiceProfile]
+    let profileReadError: String?
     @Published private(set) var snapshots: [String: ServiceSnapshot] = [:]
     @Published private var selection: [String: String]
     private let defaults: UserDefaults
@@ -126,7 +127,10 @@ final class ExternalServices: ObservableObject {
         self.githubRun = githubRun
         self.githubToken = githubToken
         self.githubIdentity = githubIdentity
-        profiles = defaults.data(forKey: "serviceProfiles").flatMap { try? JSONDecoder().decode([ServiceProfile].self, from: $0) } ?? []
+        do {
+            profiles = try AccountList.read([ServiceProfile].self, key: "serviceProfiles", defaults: defaults)
+            profileReadError = nil
+        } catch { profiles = []; profileReadError = error.localizedDescription }
         selection = defaults.dictionary(forKey: "currentServiceAccounts") as? [String: String] ?? [:]
     }
 
@@ -314,6 +318,7 @@ final class ExternalServices: ObservableObject {
         next.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         let metadata = try JSONEncoder().encode(next)
         let encoded = try JSONEncoder().encode(ServiceAccess(config: config, apiKey: githubLogin == nil ? key : "", grant: browserGrant, githubLogin: githubLogin))
+        try AccountList.check(profiles, key: "serviceProfiles", defaults: defaults)
         try credentials.write(profile.id, encoded)
         defaults.set(metadata, forKey: "serviceProfiles")
         requests.removeValue(forKey: profile.id)?.cancel()
@@ -325,6 +330,7 @@ final class ExternalServices: ObservableObject {
     }
 
     func remove(_ profile: ServiceProfile) throws {
+        try AccountList.check(profiles, key: "serviceProfiles", defaults: defaults)
         guard !saving.contains(profile.id) else { throw ServiceFormError("请等此连接完成保存后再移除。") }
         let next = profiles.filter { $0.id != profile.id }
         let metadata = try JSONEncoder().encode(next)

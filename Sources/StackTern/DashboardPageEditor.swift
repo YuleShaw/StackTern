@@ -33,17 +33,17 @@ struct DashboardPageEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(isHome ? "编辑首页" : existing ? "编辑页面" : "新建页面").font(.title3.weight(.semibold))
+                Text(isHome ? L10n.text("编辑首页") : existing ? L10n.text("编辑页面") : L10n.text("新建页面")).font(.title3.weight(.semibold))
                 Spacer()
-                Button(reviewing ? "返回资源列表" : "查看已选（\(draft.pins.count)）") { reviewing.toggle() }
+                Button(reviewing ? L10n.text("返回资源列表") : L10n.text("查看已选（\(draft.pins.count)）")) { reviewing.toggle() }
                     .controlSize(.small)
             }
             .padding(.horizontal, 18).frame(height: 45)
             Divider()
             if !isHome {
                 HStack(spacing: 10) {
-                    Text("页面名称").font(.callout)
-                    TextField("例如：StackTern", text: $draft.name)
+                    Text(L10n.text("页面名称")).font(.callout)
+                    TextField(L10n.text("例如：StackTern"), text: $draft.name)
                 }
                 .padding(.horizontal, 18).padding(.vertical, 10)
                 Divider()
@@ -57,12 +57,12 @@ struct DashboardPageEditor: View {
                     if let source {
                         VStack(alignment: .leading, spacing: 8) {
                             if case .cloudflare = selectedAccount {
-                                Picker("资源列表", selection: $inventoryKind) {
+                                Picker(L10n.text("资源列表"), selection: $inventoryKind) {
                                     Text("Workers").tag(Optional<CFInventoryKind>.none)
                                     ForEach([CFInventoryKind.r2, .zones, .domains], id: \.self) { kind in
                                         Text(kind.title).tag(Optional(kind))
                                     }
-                                    Section("其他 R2 管辖区") {
+                                    Section(L10n.text("其他 R2 管辖区")) {
                                         ForEach([CFInventoryKind.r2EU, .r2US, .r2FedRAMP, .r2FedRAMPHigh], id: \.self) { kind in
                                             Text(kind.title).tag(Optional(kind))
                                         }
@@ -70,7 +70,7 @@ struct DashboardPageEditor: View {
                                 }
                                 .onChange(of: inventoryKind) { _, _ in search = "" }
                             }
-                            TextField("筛选资源名称", text: $search).textFieldStyle(.roundedBorder)
+                            TextField(L10n.text("筛选资源名称"), text: $search).textFieldStyle(.roundedBorder)
                             ScrollView {
                                 VStack(alignment: .leading, spacing: 8) {
                                     available(source)
@@ -80,24 +80,24 @@ struct DashboardPageEditor: View {
                             }
                         }.padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     } else {
-                        Text("请先在「服务连接」中添加账号。").font(.callout).foregroundStyle(.secondary)
+                        Text(L10n.text("请先在「服务连接」中添加账号。")).font(.callout).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
             }
             Divider()
-            if let error { Text(error).font(.callout).foregroundStyle(.red).padding(.horizontal, 14).padding(.top, 5) }
+            if let error { Text(L10n.message(error)).font(.callout).foregroundStyle(.red).padding(.horizontal, 14).padding(.top, 5) }
             HStack {
                 if isHome && store.homePins != nil {
-                    Button("恢复自动首页") {
+                    Button(L10n.text("恢复自动首页")) {
                         do { try store.updateHome(nil); dismiss() } catch { self.error = error.localizedDescription }
                     }
                 } else if existing {
-                    Button("删除页面", role: .destructive) { confirmingDelete = true }
+                    Button(L10n.text("删除页面"), role: .destructive) { confirmingDelete = true }
                 }
                 Spacer()
-                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("保存") {
+                Button(L10n.text("取消")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L10n.text("保存")) {
                     do {
                         if isHome { try store.updateHome(draft.pins) } else { try store.save(draft) }
                         dismiss()
@@ -108,12 +108,12 @@ struct DashboardPageEditor: View {
             .padding(.horizontal, 14).padding(.vertical, 11)
         }
         .frame(minWidth: 480, idealWidth: 620, minHeight: 342, idealHeight: 435)
-        .alert("删除「\(draft.name)」？", isPresented: $confirmingDelete) {
-            Button("取消", role: .cancel) {}
-            Button("删除页面", role: .destructive) {
+        .alert(L10n.text("删除「\(draft.name)」？"), isPresented: $confirmingDelete) {
+            Button(L10n.text("取消"), role: .cancel) {}
+            Button(L10n.text("删除页面"), role: .destructive) {
                 do { try store.remove(draft.id); dismiss() } catch { self.error = error.localizedDescription }
             }
-        } message: { Text("云资源和账号会继续保留。") }
+        } message: { Text(L10n.text("云资源和账号会继续保留。")) }
     }
 
     private var accountList: some View {
@@ -140,13 +140,13 @@ struct DashboardPageEditor: View {
                     }
                 }
             }
-        }.listStyle(.sidebar).accessibilityLabel("选择服务账号")
+        }.listStyle(.sidebar).accessibilityLabel(L10n.text("选择服务账号"))
     }
 
     private var chosenResources: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                if draft.pins.isEmpty { Text("尚未选择资源").font(.callout).foregroundStyle(.secondary) }
+                if draft.pins.isEmpty { Text(L10n.text("尚未选择资源")).font(.callout).foregroundStyle(.secondary) }
                 ForEach(draft.pins, id: \.self) { pin in
                     let label = label(for: pin)
                     HStack {
@@ -156,7 +156,7 @@ struct DashboardPageEditor: View {
                         }
                         Spacer()
                         Button { draft.pins.removeAll { $0 == pin } } label: { Image(systemName: "xmark.circle") }
-                            .buttonStyle(.borderless).accessibilityLabel("取消关联 " + label)
+                            .buttonStyle(.borderless).accessibilityLabel(L10n.text("取消关联 ") + label)
                     }
                     Divider()
                 }
@@ -168,16 +168,16 @@ struct DashboardPageEditor: View {
     private func name(for source: DashboardSource) -> String {
         switch source {
         case .cloudflare(let id):
-            return "Workers · " + (desk.profiles.first { $0.id == id }?.name ?? "已移除账号")
+            return "Workers · " + (desk.profiles.first { $0.id == id }?.name ?? L10n.text("已移除账号"))
         case .inventory(let id, let kind):
-            return kind.title + " · " + (desk.profiles.first { $0.id == id }?.name ?? "已移除账号")
+            return kind.title + " · " + (desk.profiles.first { $0.id == id }?.name ?? L10n.text("已移除账号"))
         case .service(let id):
-            return services.profiles.first { $0.id == id }.map { $0.kind.title + " · " + $0.name } ?? "已移除连接"
+            return services.profiles.first { $0.id == id }.map { $0.kind.title + " · " + $0.name } ?? L10n.text("已移除连接")
         }
     }
 
     private func label(for pin: DashboardPin) -> String {
-        guard let id = pin.resourceID else { return "资源概览" }
+        guard let id = pin.resourceID else { return L10n.text("资源概览") }
         switch pin.source {
         case .service(let profile):
             return services.snapshots[profile]?.resources.first { $0.id == id }?.name ?? id
@@ -210,17 +210,17 @@ struct DashboardPageEditor: View {
     private func options(_ source: DashboardSource, _ rows: [Choice], _ loading: Bool, _ issue: String?) -> some View {
         let visible = rows.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
         return VStack(alignment: .leading, spacing: 8) {
-            pinToggle("资源概览", pin: DashboardPin(source: source, resourceID: nil))
+            pinToggle(L10n.text("资源概览"), pin: DashboardPin(source: source, resourceID: nil))
             Divider()
-            if let issue { Text(issue).font(.caption).foregroundStyle(.orange).textSelection(.enabled) }
+            if let issue { Text(L10n.message(issue)).font(.caption).foregroundStyle(.orange).textSelection(.enabled) }
             if loading { ProgressView().controlSize(.small) }
             if !visible.isEmpty {
-                Button("全选当前结果（\(visible.count)）") {
+                Button(L10n.text("全选当前结果（\(visible.count)）")) {
                     let known = Set(draft.pins)
                     draft.pins += visible.map { DashboardPin(source: source, resourceID: $0.id) }.filter { !known.contains($0) }
                 }.buttonStyle(.borderless).font(.caption)
             } else if !loading && issue == nil {
-                Text("没有匹配的资源").font(.caption).foregroundStyle(.secondary)
+                Text(L10n.text("没有匹配的资源")).font(.caption).foregroundStyle(.secondary)
             }
             ForEach(visible) { row in
                 pinToggle(row.name, pin: DashboardPin(source: source, resourceID: row.id))

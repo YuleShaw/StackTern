@@ -17,13 +17,13 @@ enum CFInventoryKind: String, Codable, CaseIterable, Hashable {
 
     var title: String {
         switch self {
-        case .r2: return "R2 存储桶"
-        case .r2EU: return "R2 · 欧盟"
-        case .r2US: return "R2 · 美国"
+        case .r2: return L10n.text("R2 存储桶")
+        case .r2EU: return L10n.text("R2 · 欧盟")
+        case .r2US: return L10n.text("R2 · 美国")
         case .r2FedRAMP: return "R2 · FedRAMP"
         case .r2FedRAMPHigh: return "R2 · FedRAMP High"
-        case .zones: return "域名区域"
-        case .domains: return "Worker 自定义域名"
+        case .zones: return L10n.text("域名区域")
+        case .domains: return L10n.text("Worker 自定义域名")
         }
     }
 
@@ -45,8 +45,7 @@ enum CFInventoryKind: String, Codable, CaseIterable, Hashable {
             return try await client.workerDomains().map {
                 var details = [$0.service]
                 if let environment = $0.environment { details.append(environment) }
-                if $0.enabled == false { details.append("已停用") }
-                return CFInventoryItem(id: $0.id, name: $0.hostname, detail: details.joined(separator: " · "))
+                return CFInventoryItem(id: $0.id, name: $0.hostname, detail: details.joined(separator: " · "), disabled: $0.enabled == false)
             }
         default:
             guard let jurisdiction else { return [] }
@@ -62,6 +61,9 @@ struct CFInventoryItem: Identifiable, Equatable {
     let id: String
     let name: String
     let detail: String
+    var disabled = false
+
+    var displayDetail: String { disabled ? [detail, L10n.text("已停用")].filter { !$0.isEmpty }.joined(separator: " · ") : detail }
 }
 
 @MainActor

@@ -179,7 +179,7 @@ final class LoopbackCallback {
             self.state = nil
         }
         let status = accepted == nil ? "400 Bad Request" : "200 OK"
-        let body = accepted == nil ? "此地址未匹配正在进行的授权。" : "授权结果已送达。请返回 StackTern 查看连接状态，可关闭此页面。"
+        let body = accepted == nil ? L10n.text("此地址未匹配正在进行的授权。") : L10n.text("授权结果已送达。请返回 StackTern 查看连接状态，可关闭此页面。")
         let response = "HTTP/1.1 \(status)\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: \(body.utf8.count)\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n\(body)"
         connection.send(content: Data(response.utf8), completion: .contentProcessed { [weak self] _ in
             MainActor.assumeIsolated {

@@ -27,14 +27,14 @@ struct AccountPicker: View {
             }
         } label: {
             Label {
-                Text(desk.current?.name ?? "选择账号")
+                Text(desk.current?.name ?? L10n.text("选择账号"))
                     .lineLimit(1).truncationMode(.middle).frame(maxWidth: 170, alignment: .leading)
             } icon: {
                 Image(systemName: "person.crop.circle")
             }
         }
-        .help(desk.current?.name ?? "切换账号")
-        .accessibilityLabel("切换账号，当前为 \(desk.current?.name ?? "未连接")")
+        .help(desk.current?.name ?? L10n.text("切换账号"))
+        .accessibilityLabel(L10n.text("切换账号，当前为 \(desk.current?.name ?? L10n.text("未连接"))"))
     }
 }
 
@@ -45,9 +45,9 @@ enum AppAppearance: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .system: return "跟随系统"
-        case .light: return "浅色"
-        case .dark: return "深色"
+        case .system: return L10n.text("跟随系统")
+        case .light: return L10n.text("浅色")
+        case .dark: return L10n.text("深色")
         }
     }
 
@@ -76,7 +76,7 @@ struct Workspace: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("StackTern").font(.headline)
                         if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                            Text("版本 \(version)").font(.caption).foregroundStyle(.secondary)
+                            Text(L10n.text("版本 \(version)")).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -84,22 +84,25 @@ struct Workspace: View {
                 List(selection: selection) {
                     navigationItem(.home)
                     navigationItem(.services)
+                    navigationItem(.activity)
                     Section("Cloudflare") {
                         navigationItem(.workers)
                         navigationItem(.domains)
                     }
                 }
                 .listStyle(.sidebar)
-                .accessibilityLabel("管理窗口导航")
+                .accessibilityLabel(L10n.text("管理窗口导航"))
                 Divider()
+                AppLanguagePicker().padding(.horizontal, 12).padding(.top, 5)
                 HStack(spacing: 5) {
                     Image(systemName: "circle.lefthalf.filled").accessibilityHidden(true)
-                    Picker("外观", selection: $appearance) {
+                    Picker(L10n.text("外观"), selection: $appearance) {
                         ForEach(AppAppearance.allCases, id: \.self) { mode in
                             Text(mode.title).tag(mode)
                         }
                     }
-                    .pickerStyle(.menu).controlSize(.small)
+                    .labelsHidden().pickerStyle(.menu).controlSize(.small)
+                    .accessibilityLabel(L10n.text("外观")).help(L10n.text("外观"))
                     .onChange(of: appearance) { _, mode in mode.apply() }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
@@ -108,7 +111,7 @@ struct Workspace: View {
         } detail: {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
-                    Text(desk.section == .home ? "工作台" : desk.section.rawValue).font(.title2.weight(.semibold))
+                    Text(desk.section == .home ? L10n.text("工作台") : L10n.label(desk.section.rawValue)).font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 8)
                     if [.workers, .domains].contains(desk.section), desk.current != nil {
@@ -127,7 +130,7 @@ struct Workspace: View {
     }
 
     private func navigationItem(_ tab: SectionTab) -> some View {
-        Label(tab.rawValue, systemImage: tab.icon).tag(tab)
+        Label(L10n.label(tab.rawValue), systemImage: tab.icon).tag(tab)
     }
 
     @ViewBuilder private var content: some View {
@@ -138,6 +141,8 @@ struct Workspace: View {
                           openServices: { desk.section = .services }, openWorker: { account, worker in
                               desk.showWorker(worker, account: account)
                           })
+        case .activity:
+            ActivityView(desk: desk, monitor: desk.activity)
         case .services:
             ServiceAccountsView(desk: desk, services: desk.services)
         case .workers, .domains:
@@ -152,11 +157,11 @@ struct Workspace: View {
                 .id(ObjectIdentifier(desk.workers))
             } else {
                 ContentUnavailableView {
-                    Label("连接 Cloudflare 账号", systemImage: "person.crop.circle.badge.plus")
+                    Label(L10n.text("连接 Cloudflare 账号"), systemImage: "person.crop.circle.badge.plus")
                 } description: {
-                    Text("连接后即可查看\(desk.section.rawValue)。")
+                    Text(L10n.text("连接后即可查看\(L10n.label(desk.section.rawValue))。"))
                 } actions: {
-                    Button("连接账号") { desk.section = .services }.buttonStyle(.borderedProminent)
+                    Button(L10n.text("连接账号")) { desk.section = .services }.buttonStyle(.borderedProminent)
                 }
             }
         }

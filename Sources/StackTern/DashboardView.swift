@@ -52,15 +52,15 @@ struct DashboardView: View {
                 selector
                 Spacer(minLength: 0)
                 if compact {
-                    Button(action: manage) { Label("管理页面", systemImage: "slider.horizontal.3") }
+                    Button(action: manage) { Label(L10n.text("管理页面"), systemImage: "slider.horizontal.3") }
                         .buttonStyle(.borderless).font(.caption)
                 } else {
                     if let page = store.selected {
-                        Button { edit(page) } label: { Label("编辑", systemImage: "pencil") }
+                        Button { edit(page) } label: { Label(L10n.text("编辑"), systemImage: "pencil") }
                     } else {
-                        Button(action: editHome) { Label("编辑首页", systemImage: "slider.horizontal.3") }
+                        Button(action: editHome) { Label(L10n.text("编辑首页"), systemImage: "slider.horizontal.3") }
                     }
-                    Button { edit(DashboardPage()) } label: { Label("新建页面", systemImage: "plus") }
+                    Button { edit(DashboardPage()) } label: { Label(L10n.text("新建页面"), systemImage: "plus") }
                 }
             }
             .padding(.horizontal, compact ? 12 : 18).frame(height: compact ? 37 : 43)
@@ -71,16 +71,16 @@ struct DashboardView: View {
                 VStack(spacing: 12) {
                     Image(systemName: store.selected == nil ? "square.stack.3d.up" : "folder")
                         .font(.largeTitle).foregroundStyle(.secondary)
-                    Text(displayPins == nil ? "连接账号后即可查看服务概览" : "此页面尚未关联资源")
+                    Text(displayPins == nil ? L10n.text("连接账号后即可查看服务概览") : L10n.text("此页面尚未关联资源"))
                         .font(.headline).multilineTextAlignment(.center)
                     if displayPins != nil {
-                        Button("选择资源") {
+                        Button(L10n.text("选择资源")) {
                             if compact { manage() }
                             else if let page = store.selected { edit(page) }
                             else { editHome() }
                         }
                     } else {
-                        Button("连接服务", action: openServices)
+                        Button(L10n.text("连接服务"), action: openServices)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -111,7 +111,7 @@ struct DashboardView: View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(spacing: 4) {
-                    tab("首页", id: nil)
+                    tab(L10n.text("首页"), id: nil)
                     ForEach(store.pages) { page in tab(page.name, id: page.id) }
                 }
                 .padding(.vertical, 3)
@@ -121,7 +121,7 @@ struct DashboardView: View {
                 proxy.scrollTo(id?.uuidString ?? "home", anchor: .center)
             }
         }
-        .accessibilityLabel("页面标签")
+        .accessibilityLabel(L10n.text("页面标签"))
     }
 
     private func tab(_ title: String, id: UUID?) -> some View {
@@ -178,13 +178,13 @@ struct DashboardView: View {
                                                      revision: services.githubAccessRevision(for: profile.id))
                 })
             } else {
-                missingAccount("服务")
+                missingAccount(L10n.text("服务"))
             }
         }
     }
 
     private func missingAccount(_ kind: String) -> some View {
-        Label("\(kind)连接已移除 · 编辑页面可取消关联", systemImage: "link.badge.plus")
+        Label(L10n.text("\(kind)连接已移除 · 编辑页面可取消关联"), systemImage: "link.badge.plus")
             .foregroundStyle(.secondary).font(.callout)
             .frame(maxWidth: .infinity, alignment: .leading).padding(12)
     }
@@ -198,7 +198,7 @@ private struct CollapsibleCard<Header: View, Content: View>: View {
 
     init(key: String, compact: Bool, @ViewBuilder header: @escaping (Binding<Bool>) -> Header,
          @ViewBuilder content: @escaping () -> Content) {
-        _collapsed = AppStorage(wrappedValue: false, "stacktern.dashboard.folded." + key)
+        _collapsed = AppStorage(wrappedValue: true, "stacktern.dashboard.folded." + key)
         self.compact = compact
         self.header = header
         self.content = content
@@ -236,7 +236,7 @@ private struct CardHeader<Switcher: View>: View {
     }
 
     var body: some View {
-        let fold = (collapsed ? "展开 " : "收起 ") + provider + " · " + account
+        let fold = (collapsed ? L10n.text("展开 ") : L10n.text("收起 ")) + provider + " · " + account
         HStack(spacing: compact ? 5 : 6) {
             Button { collapsed.toggle() } label: {
                 HStack(spacing: 4) {
@@ -252,15 +252,15 @@ private struct CardHeader<Switcher: View>: View {
                     Text(provider).font(.callout.weight(.semibold)).lineLimit(1)
                     Text(account).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
-            }.buttonStyle(.plain).help(open == nil ? fold : "管理 " + account)
+            }.buttonStyle(.plain).help(open == nil ? fold : L10n.text("管理 ") + account)
             Spacer(minLength: 1)
             switcher()
-            Text(result.rawValue).font(.caption2.weight(.medium)).foregroundStyle(statusTint)
-                .fixedSize().help(updated.map { "上次读取 " + $0.formatted(date: .abbreviated, time: .standard) } ?? result.rawValue)
+            Text(L10n.label(result.rawValue)).font(.caption2.weight(.medium)).foregroundStyle(statusTint)
+                .fixedSize().help(updated.map { L10n.text("上次读取 ") + $0.appFormatted(date: .abbreviated, time: .standard) } ?? L10n.label(result.rawValue))
             if result == .loading { ProgressView().controlSize(.mini) }
             else {
                 Button(action: refresh) { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless).help("刷新 " + provider).accessibilityLabel("刷新 " + provider)
+                    .buttonStyle(.borderless).help(L10n.text("刷新 ") + provider).accessibilityLabel(L10n.text("刷新 ") + provider)
             }
         }
     }
@@ -301,20 +301,20 @@ private struct CloudDashboardCard: View {
             if let message = issue {
                 warningText(message, lastRead: model.lastUpdated)
             } else if model.lastUpdated == nil {
-                Text("正在读取 Worker…").snapshotDetail()
+                Text(L10n.text("正在读取 Worker…")).snapshotDetail()
             }
             if model.lastUpdated != nil {
                 if pins == nil || pins?.contains(where: { $0.resourceID == nil }) == true {
                     HStack(spacing: 9) {
-                        Text("\(model.workers.count) 个 Worker")
+                        Text(L10n.text("\(model.workers.count) 个 Worker"))
                         if model.hasBuildData {
-                            Text("\(model.failureCount) 失败").foregroundStyle(model.failureCount > 0 ? Color.red : .secondary)
-                            Text("\(model.activeCount) 进行中")
+                            Text(L10n.text("\(model.failureCount) 失败")).foregroundStyle(model.failureCount > 0 ? Color.red : .secondary)
+                            Text(L10n.text("\(model.activeCount) 进行中"))
                         } else if !model.workers.isEmpty && model.unreadableCount == 0 {
-                            Text("暂无构建记录").foregroundStyle(.secondary)
+                            Text(L10n.text("暂无构建记录")).foregroundStyle(.secondary)
                         }
                     }.font(.caption.monospacedDigit())
-                    if model.unreadableCount > 0 { warningText("\(model.unreadableCount) 个构建状态未读到") }
+                    if model.unreadableCount > 0 { warningText(L10n.text("\(model.unreadableCount) 个构建状态未读到")) }
                 }
                 let ids = pins?.compactMap(\.resourceID) ?? Array(model.workers.prefix(compact ? 3 : 5).map(\.id))
                 ForEach(ids, id: \.self) { id in
@@ -335,7 +335,7 @@ private struct CloudDashboardCard: View {
                             }.contentShape(Rectangle())
                         }.buttonStyle(.plain).font(.callout)
                     } else {
-                        Text("\(id) · Worker 已不可见").snapshotDetail()
+                        Text(L10n.text("\(id) · Worker 已不可见")).snapshotDetail()
                     }
                 }
             }
@@ -368,19 +368,19 @@ private struct InventoryDashboardCard: View {
                        updated: model.updated, open: nil, refresh: { Task { await refresh() } }) { EmptyView() }
         } content: {
             if let error = model.error { warningText(error, lastRead: model.updated) }
-            else if model.updated == nil { Text("正在读取资源…").snapshotDetail() }
+            else if model.updated == nil { Text(L10n.text("正在读取资源…")).snapshotDetail() }
             if model.updated != nil {
                 if pins.contains(where: { $0.resourceID == nil }) {
-                    Text("\(model.items.count) 项资源").font(.caption.monospacedDigit())
+                    Text(L10n.text("\(model.items.count) 项资源")).font(.caption.monospacedDigit())
                 }
                 ForEach(pins.compactMap(\.resourceID), id: \.self) { id in
                     Divider()
                     if let item = model.items.first(where: { $0.id == id }) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.name).font(.callout).lineLimit(1).truncationMode(.middle)
-                            if !item.detail.isEmpty { Text(item.detail).snapshotDetail() }
+                            if !item.displayDetail.isEmpty { Text(item.displayDetail).snapshotDetail() }
                         }
-                    } else { Text("\(id) · 资源已不可见").snapshotDetail() }
+                    } else { Text(L10n.text("\(id) · 资源已不可见")).snapshotDetail() }
                 }
             }
         }
@@ -428,11 +428,11 @@ private struct ServiceDashboardCard: View {
             }
         } content: {
             if let error = snapshot?.error { warningText(error, lastRead: snapshot?.updated) }
-            else if snapshot?.updated == nil { Text("正在读取资源…").snapshotDetail() }
+            else if snapshot?.updated == nil { Text(L10n.text("正在读取资源…")).snapshotDetail() }
             if snapshot?.updated != nil {
                 if pins == nil || pins?.contains(where: { $0.resourceID == nil }) == true {
-                    let unit = profile.kind == .custom ? "项资源" : "个" + profile.kind.resourceTitle
-                    Text("\(resources.count) \(unit)").font(.caption.monospacedDigit())
+                    let count = profile.kind == .custom ? L10n.text("\(resources.count) 项资源") : L10n.text("\(resources.count) 个\(profile.kind.resourceTitle)")
+                    Text(count).font(.caption.monospacedDigit())
                 }
                 let ids = pins?.compactMap(\.resourceID) ?? Array(resources.prefix(compact ? 3 : 5).map(\.id))
                 ForEach(ids, id: \.self) { id in
@@ -449,11 +449,11 @@ private struct ServiceDashboardCard: View {
                                 Spacer(minLength: 1)
                                 if let url = resource.url, url.scheme == "https" {
                                     Link(destination: url) { Image(systemName: "arrow.up.right") }
-                                        .font(.caption).accessibilityLabel("在浏览器中打开 \(resource.name)")
+                                        .font(.caption).accessibilityLabel(L10n.text("在浏览器中打开 \(resource.name)"))
                                 }
                             }
                         }
-                    } else { Text("\(id) · 资源已不可见").snapshotDetail() }
+                    } else { Text(L10n.text("\(id) · 资源已不可见")).snapshotDetail() }
                 }
             }
         }
@@ -475,7 +475,8 @@ private struct ServiceDashboardCard: View {
 }
 
 private func warningText(_ message: String, lastRead: Date? = nil) -> some View {
-    let text = lastRead.map { "显示上次结果（" + $0.formatted(date: .omitted, time: .shortened) + "）· " + message } ?? message
+    let detail = L10n.message(message)
+    let text = lastRead.map { L10n.text("显示上次结果（\($0.appFormatted(date: .omitted, time: .shortened))）· \(detail)") } ?? detail
     return Label(text, systemImage: "exclamationmark.triangle").font(.caption)
         .foregroundStyle(.orange).lineLimit(2).help(text)
 }
@@ -483,6 +484,6 @@ private func warningText(_ message: String, lastRead: Date? = nil) -> some View 
 private extension View {
     func snapshotDetail() -> some View { font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
     func dashboardAccountSwitcher() -> some View {
-        menuStyle(.borderlessButton).fixedSize().help("切换账号").accessibilityLabel("切换账号")
+        menuStyle(.borderlessButton).fixedSize().help(L10n.text("切换账号")).accessibilityLabel(L10n.text("切换账号"))
     }
 }

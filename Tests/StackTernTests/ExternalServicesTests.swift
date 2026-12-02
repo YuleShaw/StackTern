@@ -49,6 +49,31 @@ struct ExternalServicesTests {
         #expect(restored.snapshots[profile.id]?.error == nil)
     }
 
+    @Test func staleOrUndecodableProfilesCannotOverwriteSavedConnections() async throws {
+        let suite = "StackTernTests.persistence.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let vault = Vault()
+        let loader: ExternalServices.Loader = { _, _, _ in [] }
+        let first = ExternalServices(defaults: defaults, credentials: vault.credentials, load: loader)
+        let stale = ExternalServices(defaults: defaults, credentials: vault.credentials, load: loader)
+        try await first.save(existing: nil, name: "One", kind: .custom, config: .init(), replacementKey: "fixture")
+        let valid = defaults.data(forKey: "serviceProfiles")
+        await #expect(throws: (any Error).self) {
+            try await stale.save(existing: nil, name: "Two", kind: .custom, config: .init(), replacementKey: "fixture")
+        }
+        #expect(defaults.data(forKey: "serviceProfiles") == valid)
+        #expect(vault.items.count == 1)
+        let incompatible = Data(#"[{"kind":"future-service","name":"keep-me"}]"#.utf8)
+        defaults.set(incompatible, forKey: "serviceProfiles")
+        let damaged = ExternalServices(defaults: defaults, credentials: vault.credentials, load: loader)
+        await #expect(throws: (any Error).self) {
+            try await damaged.save(existing: nil, name: "Two", kind: .custom, config: .init(), replacementKey: "fixture")
+        }
+        #expect(defaults.data(forKey: "serviceProfiles") == incompatible)
+        #expect(vault.items.count == 1)
+    }
+
     @Test func githubCLIUsesSelectedIdentityAndResolvesTokenAgainForActions() async throws {
         let suite = "StackTernTests.services.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
