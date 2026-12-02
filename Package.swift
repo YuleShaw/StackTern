@@ -8,6 +8,7 @@ let package = Package(
     targets: [
         .target(name: "CloudCore"),
         .executableTarget(name: "EdgeDesk", dependencies: ["CloudCore"]),
-        .testTarget(name: "CloudCoreTests", dependencies: ["CloudCore"])
+        .testTarget(name: "CloudCoreTests", dependencies: ["CloudCore"]),
+        .testTarget(name: "EdgeDeskTests", dependencies: ["EdgeDesk"])
     ]
 )

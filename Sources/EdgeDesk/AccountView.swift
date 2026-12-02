@@ -12,8 +12,9 @@ struct AccountView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack {
-                    Text(desk.profiles.isEmpty ? "连接 Cloudflare 账号" : "已连接的账号")
-                        .font(.title.weight(.semibold))
+                    Label(desk.profiles.isEmpty ? "连接 Cloudflare" : "已连接账号（\(desk.profiles.count)）",
+                          systemImage: desk.profiles.isEmpty ? "person.crop.circle.badge.plus" : "person.2")
+                        .font(.headline)
                     Spacer()
                     if !desk.profiles.isEmpty {
                         Button { adding = true } label: { Label("添加账号", systemImage: "plus") }
@@ -24,19 +25,26 @@ struct AccountView: View {
                 }
                 if desk.profiles.isEmpty {
                     ConnectAccount(desk: desk) {}
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.background, in: RoundedRectangle(cornerRadius: 10))
+                        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator, lineWidth: 0.5) }
                 } else {
                     ForEach(desk.profiles) { account in
                         HStack(spacing: 12) {
-                            Image(systemName: "person.crop.circle").font(.title)
+                            Image(systemName: "person.crop.square").font(.title2)
+                                .foregroundStyle(.secondary).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(account.name).font(.headline)
+                                Text(account.name).font(.headline).lineLimit(1).truncationMode(.middle)
                                 Text(account.id).font(.caption.monospaced()).foregroundStyle(.secondary)
+                                    .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                                 Text(account.grantKey == nil ? "个人 Token" : (account.management == true ? "浏览器授权 · 管理域名" : "浏览器授权 · 只查看"))
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
                             if desk.current?.id == account.id {
-                                Text("当前账号").foregroundStyle(.secondary)
+                                Label("当前", systemImage: "checkmark.circle.fill")
+                                    .font(.caption.weight(.medium)).foregroundStyle(Color.accentColor)
                             } else {
                                 Button("切换") { desk.select(account) }
                             }
@@ -48,8 +56,9 @@ struct AccountView: View {
                                 Button("从此 Mac 移除", role: .destructive) { removing = account }
                             } label: { Image(systemName: "ellipsis.circle") }
                             .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("管理 \(account.name)")
-                        }
-                        Divider()
+                        }.padding(12)
+                            .background(.background, in: RoundedRectangle(cornerRadius: 10))
+                            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator, lineWidth: 0.5) }
                     }
                 }
             }.padding(28).frame(maxWidth: 780, alignment: .leading)

@@ -4,10 +4,13 @@ import SwiftUI
 
 @main
 @MainActor
-final class EdgeDeskApp: NSObject, NSApplicationDelegate {
+final class EdgeDeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private lazy var desk = Desk()
     private var status: NSStatusItem!
-    private let popover = NSPopover()
+    private lazy var tray = TrayPanel(content: TrayView(desk: desk) { [weak self] tab in self?.showWindow(tab) })
+    private var outsideClick: Any?
+    private var anchorRect: NSRect?
+    private var anchorScreen: NSScreen?
     private var workspace: NSWindow?
     private var modelChanges: AnyCancellable?
     private var selectionChanges: AnyCancellable?
@@ -25,15 +28,18 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate {
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.target = self
         status.button?.action = #selector(toggleTray)
-        popover.behavior = .transient
-        popover.contentViewController = NSHostingController(rootView: TrayView(desk: desk) { [weak self] tab in
-            self?.showWindow(tab)
-        })
+        NotificationCenter.default.addObserver(self, selector: #selector(closeTray),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(closeTray),
+            name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(closeTray),
+            name: NSApplication.didResignActiveNotification, object: NSApp)
+        tray.dismiss = { [weak self] in self?.closeTray() }
         selectionChanges = desk.$workers.sink { [weak self] model in
             self?.modelChanges = model.objectWillChange.sink { [weak self] in
                 DispatchQueue.main.async { self?.updateStatus() }
             }
-            DispatchQueue.main.async { self?.updateStatus() }
+            DispatchQueue.main.async { self?.updateStatus(); self?.resizeTray() }
         }
         updateStatus()
         if desk.profiles.isEmpty || desk.credentialProblem != nil { showWindow(.accounts) }
@@ -47,10 +53,51 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     @objc private func toggleTray() {
-        guard let button = status.button else { return }
-        if popover.isShown { popover.performClose(nil); return }
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
+        if tray.isVisible { closeTray(); return }
+        guard let button = status.button, let window = button.window else { return }
+        var anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
+        var screen = window.screen
+        // Secondary menu bars can forward a click to the primary status item's window.
+        if let event = NSApp.currentEvent, [.leftMouseUp, .leftMouseDown].contains(event.type) {
+            let pointer = NSEvent.mouseLocation
+            if let clicked = NSScreen.screens.first(where: { $0.frame.contains(pointer) }),
+               !anchor.insetBy(dx: -2, dy: -2).contains(pointer) {
+                let barHeight = NSStatusBar.system.thickness
+                if pointer.y >= clicked.frame.maxY - max(barHeight, clicked.safeAreaInsets.top) - 2 {
+                    screen = clicked
+                    anchor = NSRect(x: pointer.x, y: min(clicked.frame.maxY - barHeight, clicked.visibleFrame.maxY),
+                                    width: 0, height: barHeight)
+                }
+            }
+        }
+        guard let screen else { return }
+        anchorRect = anchor
+        anchorScreen = screen
+        tray.setFrame(TrayLayout.frame(anchor: anchor, visibleFrame: screen.visibleFrame,
+                                       connected: desk.client != nil), display: true)
+        tray.makeKeyAndOrderFront(nil)
+        status.button?.highlight(true)
+        outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+            self?.closeTray()
+        }
+    }
+
+    private func resizeTray() {
+        guard tray.isVisible, let anchorScreen, let anchorRect else { return }
+        tray.setFrame(TrayLayout.frame(anchor: anchorRect, visibleFrame: anchorScreen.visibleFrame,
+                                       connected: desk.client != nil), display: true)
+    }
+
+    @objc private func closeTray() {
+        if let outsideClick { NSEvent.removeMonitor(outsideClick); self.outsideClick = nil }
+        tray.orderOut(nil)
+        status.button?.highlight(false)
+        anchorRect = nil
+        anchorScreen = nil
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        if tray.isVisible, (notification.object as? NSWindow) === workspace { closeTray() }
     }
 
     private func updateStatus() {
@@ -73,7 +120,7 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate {
     }
 
     private func showWindow(_ tab: SectionTab) {
-        popover.performClose(nil)
+        closeTray()
         desk.section = desk.profiles.isEmpty ? .accounts : tab
         if workspace == nil {
             let view = NSHostingController(rootView: Workspace(desk: desk))
@@ -81,6 +128,7 @@ final class EdgeDeskApp: NSObject, NSApplicationDelegate {
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable],
                                   backing: .buffered, defer: false)
             window.title = "EdgeDesk"
+            window.delegate = self
             window.contentViewController = view
             window.setContentSize(NSSize(width: 910, height: 610))
             window.minSize = NSSize(width: 770, height: 545)

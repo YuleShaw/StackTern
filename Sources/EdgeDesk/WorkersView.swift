@@ -116,77 +116,90 @@ struct WorkersView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("搜索 Worker 名称", text: $query).textFieldStyle(.plain)
-                if model.loading { ProgressView().controlSize(.small) }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                WorkerSearchField(text: $query)
+                    .frame(minWidth: 110, maxWidth: .infinity).frame(height: 24)
+                Picker("构建状态", selection: $filter) {
+                    Text("全部 \(model.workers.count)").tag(0)
+                    Text("失败 \(model.failureCount)").tag(1)
+                    Text("进行中 \(model.activeCount)").tag(2)
+                }
+                .labelsHidden().pickerStyle(.segmented).fixedSize()
                 Button {
                     Task { await model.reload(client: client) }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
-                .buttonStyle(.borderless).disabled(model.loading)
+                .buttonStyle(.bordered).disabled(model.loading)
                 .help("刷新构建状态").accessibilityLabel("刷新构建状态")
             }
-            Picker("筛选构建状态", selection: $filter) {
-                Text("全部 \(model.workers.count)").tag(0)
-                Text("失败 \(model.failureCount)").tag(1)
-                Text("进行中 \(model.activeCount)").tag(2)
-            }
-            .labelsHidden().pickerStyle(.segmented)
-
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            Divider()
             if let error = model.error {
                 Label("刷新失败 · \(error)", systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.red).textSelection(.enabled)
+                    .font(.callout).foregroundStyle(.red).textSelection(.enabled)
+                    .padding(.horizontal, 18).padding(.top, 10)
             }
             if model.unreadableCount > 0 {
-                Text("\(model.unreadableCount) 个 Worker 的构建状态无法读取，打开详情可查看原因。")
-                    .font(.caption).foregroundStyle(.secondary)
+                Label("\(model.unreadableCount) 个 Worker 的构建状态读取失败", systemImage: "exclamationmark.circle")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .padding(.horizontal, 18).padding(.top, 10)
             }
+
             if filteredWorkers.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "square.stack.3d.up").font(.title).foregroundStyle(.secondary)
-                    Text(emptyMessage).foregroundStyle(.secondary)
+                if model.loading {
+                    ProgressView("正在读取 Workers…").controlSize(.small)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ContentUnavailableView(emptyMessage,
+                        systemImage: model.error == nil ? "square.stack.3d.up" : "icloud.slash")
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(filteredWorkers) { worker in
-                            let build = model.build(for: worker)
-                            Button {
-                                model.selectedWorkerID = worker.id
-                            } label: {
-                                HStack(spacing: 8) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(worker.name).fontWeight(.semibold).lineLimit(1)
-                                        if let build {
-                                            Text(buildSummary(build)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                        }
+                List(filteredWorkers) { worker in
+                    let build = model.build(for: worker)
+                    Button {
+                        model.selectedWorkerID = worker.id
+                    } label: {
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(worker.name).font(.body.weight(.semibold))
+                                    .lineLimit(1).truncationMode(.middle)
+                                if let build {
+                                    let summary = buildSummary(build)
+                                    if !summary.isEmpty {
+                                        Text(summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                     }
-                                    Spacer(minLength: 6)
-                                    BuildBadge(build: build, issue: model.buildIssue(for: worker)).font(.caption)
-                                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
                                 }
-                                .padding(.vertical, 9).padding(.horizontal, 3)
-                                .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
-                            Divider()
+                            Spacer(minLength: 4)
+                            BuildBadge(build: build, issue: model.buildIssue(for: worker))
+                                .font(.callout).lineLimit(1)
+                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 5)
+                        .contentShape(Rectangle())
                     }
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                    .buttonStyle(.plain).help("查看 \(worker.name) 的构建与部署")
+                }.listStyle(.inset)
+            }
+            Divider()
+            HStack(spacing: 8) {
+                Text("\(filteredWorkers.count) 个 Worker").monospacedDigit()
+                Spacer()
+                if model.loading {
+                    ProgressView().controlSize(.mini)
+                }
+                if let date = model.lastUpdated {
+                    Text("更新于 \(date.formatted(date: .omitted, time: .standard))").monospacedDigit()
                 }
             }
-            if let date = model.lastUpdated {
-                Text("列表更新于 \(date.formatted(date: .omitted, time: .standard))")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+            .font(.caption).foregroundStyle(.secondary)
+            .padding(.horizontal, 18).padding(.vertical, 7).background(.bar)
         }
-        .padding(14)
-        .sheet(item: selection) { worker in
-            WorkerDetail(worker: worker, client: client)
-        }
+        .sheet(item: selection) { worker in WorkerDetail(worker: worker, client: client) }
     }
 
     private var emptyMessage: String {
@@ -205,6 +218,37 @@ struct WorkersView: View {
     }
 }
 
+// A persistent native search field works in an AppKit-hosted management window, including its clear button and Escape handling.
+private struct WorkerSearchField: NSViewRepresentable {
+    @Binding var text: String
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    func makeNSView(context: Context) -> NSSearchField {
+        let field = NSSearchField()
+        field.placeholderString = "搜索 Worker 名称"
+        field.setAccessibilityLabel("搜索 Worker 名称")
+        field.delegate = context.coordinator
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return field
+    }
+
+    func updateNSView(_ field: NSSearchField, context: Context) {
+        context.coordinator.text = $text
+        if field.stringValue != text { field.stringValue = text }
+    }
+
+    final class Coordinator: NSObject, NSSearchFieldDelegate {
+        var text: Binding<String>
+        init(text: Binding<String>) { self.text = text }
+        func controlTextDidChange(_ notification: Notification) {
+            guard let field = notification.object as? NSSearchField else { return }
+            text.wrappedValue = field.stringValue
+        }
+    }
+}
+
 private struct WorkerDetail: View {
     let worker: WorkerScript
     let client: CFClient
@@ -218,80 +262,101 @@ private struct WorkerDetail: View {
     @State private var loadingHistory = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text(worker.name).font(.title3.bold()).textSelection(.enabled)
-                Spacer()
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: "square.stack.3d.up").font(.title3).foregroundStyle(.secondary)
+                Text(worker.name).font(.title3.weight(.semibold))
+                    .lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(worker.name)
+                Spacer(minLength: 8)
                 Button { revision += 1 } label: { Image(systemName: "arrow.clockwise") }
-                    .disabled(loadingDeployment || loadingHistory).help("刷新详情")
+                    .disabled(loadingDeployment || loadingHistory).help("刷新详情").accessibilityLabel("刷新详情")
                 Button("完成") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            GroupBox {
-                VStack(alignment: .leading, spacing: 6) {
-                    if loadingDeployment {
-                        ProgressView().controlSize(.small)
-                    } else if let deploymentError {
-                        Text(deploymentError).foregroundStyle(.red)
-                    } else if let deployment {
-                        HStack {
-                            Text(workerDate(deployment.createdOn))
-                            if let source = deployment.source { Text(source).foregroundStyle(.secondary) }
+            .padding(.horizontal, 18).frame(height: 53).background(.bar)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    GroupBox {
+                        VStack(alignment: .leading, spacing: 8) {
+                            if loadingDeployment {
+                                ProgressView().controlSize(.small)
+                            } else if let deploymentError {
+                                Text(deploymentError).foregroundStyle(.red)
+                            } else if let deployment {
+                                Text(workerDate(deployment.createdOn)).fontWeight(.medium)
+                                if let source = deployment.source { Text(source).foregroundStyle(.secondary) }
+                                ForEach(deployment.versions, id: \.id) { version in
+                                    HStack {
+                                        Text(version.id.prefix(8)).font(.callout.monospaced())
+                                        Spacer()
+                                        Text("\(version.percentage.formatted())% 流量")
+                                            .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                                    }
+                                }
+                            } else {
+                                Text("无部署记录").foregroundStyle(.secondary)
+                            }
                         }
-                        ForEach(deployment.versions, id: \.id) { version in
-                            Text("\(version.id.prefix(8))  ·  \(version.percentage.formatted())% 流量")
-                                .font(.caption.monospaced())
-                        }
-                    } else {
-                        Text("无部署记录").foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+                        .padding(5)
+                    } label: {
+                        Label("当前承载流量的部署", systemImage: "arrow.up.to.line").font(.headline)
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
-                .padding(4)
-            } label: { Text("当前承载流量的部署").fontWeight(.semibold) }
-            .task(id: revision) { await loadDeployment() }
 
-            Text("最近构建 · 最多 20 条").font(.headline)
-            if loadingHistory {
-                ProgressView().controlSize(.small)
-            } else if let historyError {
-                Text(historyError).foregroundStyle(.red).textSelection(.enabled)
-            } else if history.isEmpty {
-                Text("过去 90 天没有 Workers Builds 记录。").foregroundStyle(.secondary)
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        ForEach(Array(history.enumerated()), id: \.offset) { _, build in
-                            historyRow(build)
-                            Divider()
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("最近构建").font(.headline)
+                            Spacer()
+                            Text("最多 20 条").font(.caption).foregroundStyle(.secondary)
+                        }
+                        if loadingHistory {
+                            ProgressView().controlSize(.small)
+                        } else if let historyError {
+                            Text(historyError).foregroundStyle(.red).textSelection(.enabled)
+                        } else if history.isEmpty {
+                            Text("过去 90 天没有 Workers Builds 记录。").foregroundStyle(.secondary)
+                        } else {
+                            LazyVStack(alignment: .leading, spacing: 0) {
+                                ForEach(Array(history.enumerated()), id: \.offset) { _, build in
+                                    Divider()
+                                    historyRow(build).padding(.vertical, 9)
+                                }
+                            }
                         }
                     }
                 }
+                .padding(18).frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: 0)
         }
+        .task(id: revision) { await loadDeployment() }
         .task(id: revision) { await loadHistory() }
-        .padding(20).frame(minWidth: 440, idealWidth: 510, minHeight: 370, idealHeight: 470)
+        .frame(minWidth: 420, idealWidth: 510, minHeight: 345, idealHeight: 455)
     }
 
     private func historyRow(_ build: WorkerBuild) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                BuildBadge(build: build, issue: nil)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
+                BuildBadge(build: build, issue: nil).font(.callout.weight(.medium))
                 Spacer()
-                if let raw = build.createdOn { Text(workerDate(raw)).foregroundStyle(.secondary) }
+                if let raw = build.createdOn {
+                    Text(workerDate(raw)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                }
             }
-            HStack {
-                if let branch = build.git?.branch { Text(branch) }
+            HStack(spacing: 9) {
+                if let branch = build.git?.branch {
+                    Label(branch, systemImage: "arrow.triangle.branch").lineLimit(1).truncationMode(.middle)
+                }
                 if let commit = build.git?.commit { Text(commit.prefix(7)).font(.caption.monospaced()) }
                 if let value = build.pullRequest?.url, let url = URL(string: value), url.scheme == "https" {
-                    Link("打开 PR ↗", destination: url)
+                    Link("打开 PR ↗", destination: url).fixedSize()
                 } else if build.git?.trigger == "pull_request" {
                     Text("PR")
                 }
             }
-            if let message = build.git?.message { Text(message).foregroundStyle(.secondary).lineLimit(2) }
+            .font(.caption).foregroundStyle(.secondary)
+            if let message = build.git?.message { Text(message).font(.callout).lineLimit(2).help(message) }
         }
-        .font(.callout).textSelection(.enabled)
+        .textSelection(.enabled)
     }
 
     private func loadDeployment() async {
