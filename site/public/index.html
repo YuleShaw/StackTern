@@ -1,60 +1,155 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#fafafe" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#171720" media="(prefers-color-scheme: dark)">
+  <title>StackTern 云燕 · 轻驻菜单栏的 macOS 云资源工作台</title>
+  <meta name="description" content="轻驻菜单栏，按项目俯瞰云端全栈。StackTern 是一款纯原生开源 macOS 云资源工作台，跨账号聚合 Cloudflare、GitHub、Neon、Upstash Redis 与自定义 API。">
+  <meta property="og:type" content="website">
   <meta property="og:site_name" content="StackTern">
+  <meta property="og:title" content="StackTern 云燕 · 轻驻菜单栏，按项目俯瞰云端全栈">
+  <meta property="og:description" content="原生 macOS 菜单栏云工作台，跨账号按项目聚合 Cloudflare、GitHub、Neon、Upstash 与自定义 API，支持追踪构建、合并 PR 与管理域名。">
+  <meta property="og:url" content="https://yuleshaw.github.io/StackTern/">
+  <meta property="og:image" content="https://yuleshaw.github.io/StackTern/workspace.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="alternate" hreflang="zh-Hans" href="https://yuleshaw.github.io/StackTern/">
   <link rel="alternate" hreflang="en" href="https://yuleshaw.github.io/StackTern/en/">
-  <meta name="description" content="StackTern 云燕是一款开源 macOS 菜单栏工具。按项目整理 Cloudflare Workers、R2、域名、Neon 项目、Upstash Redis、GitHub 仓库和自定义服务。">
-  <title>StackTern 云燕 · macOS 云资源工作台</title>
   <link rel="icon" type="image/png" href="./icon.png?v=stacktern">
   <link rel="apple-touch-icon" href="./icon.png?v=stacktern">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <header class="wrap masthead">
-    <a class="brand" href="./" aria-label="StackTern 首页"><img src="./icon.png?v=stacktern" alt="" width="32" height="32">StackTern</a>
-    <nav aria-label="页面导航"><a lang="en" hreflang="en" href="./en/">English</a><a href="#install">安装指南</a><a href="https://github.com/YuleShaw/StackTern" lang="en">GitHub ↗</a></nav>
+    <a class="brand" href="./"><img src="./icon.png?v=stacktern" alt="" width="32" height="32">StackTern</a>
+    <nav aria-label="主栏">
+      <a lang="en" hreflang="en" href="./en/">English</a>
+      <a href="#services">支持服务</a>
+      <a href="#install">安装指南</a>
+      <a href="https://github.com/YuleShaw/StackTern" lang="en">GitHub ↗</a>
+    </nav>
   </header>
+
   <main>
-    <section class="wrap hero" aria-labelledby="hero-title">
+    <section class="wrap hero">
       <div class="intro">
-        <h1 id="hero-title">把项目的云资源<br>放在<span>同一页</span></h1>
-        <p>从 Mac 菜单栏追踪 Worker 构建和 GitHub Actions，把同一项目的仓库、R2 存储桶、域名和数据库收进一个标签页。</p>
+        <h1>轻驻菜单栏<br>按项目俯瞰<span>云端全栈</span></h1>
+        <p>原生 macOS 菜单栏云工作台。把跨账号的代码仓库、Workers 构建、R2 存储桶、域名与数据库收进同一项目页——查 CI、合 PR、改域名，不必在控制台间来回切换。</p>
         <div class="actions">
           <a class="primary" href="https://github.com/YuleShaw/StackTern/releases/latest/download/StackTern-macOS-arm64.zip"><span aria-hidden="true">↓</span> 下载 StackTern</a>
           <a class="secondary" href="https://github.com/YuleShaw/StackTern/releases/latest">版本说明 ↗</a>
         </div>
-        <div class="requirement">Apple Silicon <i></i> macOS 14 或更高版本 <i></i> ZIP</div>
+        <p class="requirement">Apple Silicon <span aria-hidden="true">·</span> macOS 14 或更高版本 <span aria-hidden="true">·</span> 纯 Swift 零依赖</p>
+        <ul class="stack-tags" role="list" aria-label="支持的服务生态">
+          <li lang="en">Cloudflare</li>
+          <li lang="en">GitHub</li>
+          <li lang="en">Neon</li>
+          <li lang="en">Upstash Redis</li>
+          <li>自定义 JSON API</li>
+        </ul>
       </div>
       <figure class="preview">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="./workspace-dark.png">
-          <img src="./workspace.png" alt="StackTern 的发布中心标签页，显示 GitHub 仓库、最近一次 Actions 运行以及项目关联的云资源" width="1200" height="804">
+          <img src="./workspace.png" alt="StackTern 项目标签页，集中展示 GitHub 仓库与最近 Actions 运行、Cloudflare Workers 构建、R2 存储桶、Neon Postgres、Upstash Redis 与 Worker 自定义域名" width="1200" height="804" fetchpriority="high">
         </picture>
-        <figcaption>项目标签页 · 示例数据</figcaption>
+        <figcaption>项目标签页 · 跨账号聚合示例</figcaption>
       </figure>
     </section>
-    <section class="wrap capabilities" aria-label="主要功能">
-      <article><span class="feature-icon" aria-hidden="true">↔</span><h2>连接云账号</h2><p>在服务列表里添加账号、切换身份和更新授权。手动添加的密钥保存在 macOS 钥匙串。</p></article>
-      <article><span class="feature-icon" aria-hidden="true">⌁</span><h2>追踪最近构建</h2><p>查看 Worker 分支、提交和构建结果。开启桌面通知后，点击构建或待合并 PR 提醒即可查看进度。</p></article>
-      <article><span class="feature-icon" aria-hidden="true">▦</span><h2>按项目分组</h2><p>自定义首页，或新建命名标签。从多个账号勾选对应资源，切换账号后仍可追踪原项目。</p></article>
+
+    <section class="wrap capabilities" aria-labelledby="capabilities-title">
+      <h2 id="capabilities-title" class="visually-hidden">核心特性</h2>
+      <article>
+        <span class="feature-icon" aria-hidden="true">▦</span>
+        <h3>按项目跨账号编排</h3>
+        <p>自定义首页，或为每个项目新建独立标签页。跨云厂商、跨账号勾选关联资源；切换当前账号后，项目页仍持续追踪原账号。</p>
+      </article>
+      <article>
+        <span class="feature-icon" aria-hidden="true">⇄</span>
+        <h3>不止只读，直达 PR 与域名</h3>
+        <p>展开 GitHub Actions 运行，核对全部 CI Checks 后在桌面端创建或合并 PR；修改 Cloudflare DNS 与 Worker 自定义域名均提供「变更预览 → 自动回读确认」。</p>
+      </article>
+      <article>
+        <span class="feature-icon" aria-hidden="true">⌁</span>
+        <h3>菜单栏状态与静默提醒</h3>
+        <p>菜单栏实时指示构建进行中、失败数量与异常，弹窗支持快捷键检索筛选。开启通知后，新构建与新开放 PR 推送系统提醒，点击直达进度。</p>
+      </article>
+      <article>
+        <span class="feature-icon" aria-hidden="true">⛨</span>
+        <h3>纯原生、零中转、凭据留本机</h3>
+        <p>纯 Swift 构建、零第三方依赖、无中转服务器与遥测。通过浏览器 OAuth 最小权限直连，所有令牌与密钥仅保存在本机 macOS 钥匙串。</p>
+      </article>
     </section>
+
+    <section class="wrap services" id="services" aria-labelledby="services-title">
+      <div class="section-head">
+        <h2 id="services-title">五类服务，同一工作台</h2>
+        <p>按需连接个人或团队多账号，读与写权限清晰隔离。</p>
+      </div>
+      <ul class="service-list" role="list">
+        <li>
+          <div class="service-head"><h3 lang="en">Cloudflare</h3><span class="badge badge-rw">读写</span></div>
+          <p class="service-auth">浏览器授权（只查看 / 管理域名）或 API Token</p>
+          <p>追踪 Workers 批量构建与部署流量占比，浏览 5 个管辖区 R2 存储桶，新增域名区域并管理 DNS 记录与 Worker 自定义域名。</p>
+        </li>
+        <li>
+          <div class="service-head"><h3 lang="en">GitHub</h3><span class="badge badge-rw">读写</span></div>
+          <p class="service-auth"><span lang="en">gh</span> CLI 网页登录或细粒度个人访问令牌</p>
+          <p>查看仓库推送与最近 Actions 运行，在桌面端创建 PR，核对 Checks、Commit Statuses 与合并状态后安全合并。</p>
+        </li>
+        <li>
+          <div class="service-head"><h3 lang="en">Neon</h3><span class="badge">只读</span></div>
+          <p class="service-auth">浏览器授权或 API Key</p>
+          <p>自动发现个人与组织账号，查看 Postgres 项目、数据库版本和区域，一键直达控制台。</p>
+        </li>
+        <li>
+          <div class="service-head"><h3 lang="en">Upstash Redis</h3><span class="badge">只读</span></div>
+          <p class="service-auth">浏览器授权或邮箱 + Developer API Key</p>
+          <p>查看 Redis 数据库状态、类型与区域；客户端仅解码展示元数据，不读取连接密码。</p>
+        </li>
+        <li>
+          <div class="service-head"><h3>自定义 API</h3><span class="badge">只读</span></div>
+          <p class="service-auth">公开访问或自定义认证请求头（HTTPS）</p>
+          <p>连接任意 HTTPS JSON 接口，按点路径映射资源列表、名称与摘要字段，轻松纳入自建服务。</p>
+        </li>
+      </ul>
+    </section>
+
     <section class="guide" id="install" aria-labelledby="guide-title">
       <div class="wrap guidance">
-        <div class="guide-title"><h2 id="guide-title">首次安装</h2><a href="https://github.com/YuleShaw/StackTern">查看源码与构建说明 ↗</a></div>
+        <div class="guide-title">
+          <h2 id="guide-title">首次安装</h2>
+          <p class="guide-note">发行包由 GitHub Actions 从公开源码自动构建并附带校验和，也可零依赖本地编译。</p>
+          <a href="https://github.com/YuleShaw/StackTern">查看源码与构建说明 ↗</a>
+        </div>
         <ol>
-          <li><h3>下载并校验 ZIP</h3><p>将 ZIP 和<a href="https://github.com/YuleShaw/StackTern/releases/latest/download/SHA256SUMS.txt">校验文件</a>放在同一目录，在该目录执行：</p><code>shasum -a 256 -c SHA256SUMS.txt</code></li>
-          <li><h3>移入「应用程序」</h3><p>确认校验结果为 OK 后，解压 ZIP，把 StackTern 拖入「应用程序」后打开。当前构建采用本地签名，未通过 Apple 公证。若 macOS 阻止打开，确认下载来源后，在「系统设置 → 隐私与安全性」中选择「仍要打开」。</p></li>
-          <li><h3>连接服务并选择资源</h3><p>打开「管理窗口 → 服务连接」添加账号。在首页选择要显示的资源，或用「新建页面」建立项目专属标签。</p></li>
+          <li>
+            <h3>下载并校验 ZIP</h3>
+            <p>将 ZIP 与<a href="https://github.com/YuleShaw/StackTern/releases/latest/download/SHA256SUMS.txt">校验文件</a>放在同一目录，执行校验命令：</p>
+            <code>shasum -a 256 -c SHA256SUMS.txt</code>
+          </li>
+          <li>
+            <h3>移入「应用程序」</h3>
+            <p>确认校验结果为 OK 后，解压 ZIP 并把 StackTern 拖入「应用程序」。当前发行包采用本地签名，未经过 Apple 公证；若 macOS 阻止打开，确认来源无误后在「系统设置 → 隐私与安全性」中选择「仍要打开」。</p>
+          </li>
+          <li>
+            <h3>连接服务并建立项目页</h3>
+            <p>从菜单栏打开「管理窗口 → 服务连接」添加账号。在首页勾选常用资源，或点击「新建页面」为每个项目建立专属云栈标签。</p>
+          </li>
         </ol>
       </div>
     </section>
   </main>
-  <footer class="wrap"><span>StackTern</span><small>独立开源项目 · MIT 许可证</small><a href="https://github.com/YuleShaw/StackTern/issues">反馈问题 ↗</a></footer>
+
+  <footer class="wrap">
+    <span class="footer-brand">StackTern</span>
+    <small>独立开源项目 · MIT 许可证</small>
+    <div class="footer-links">
+      <a href="https://github.com/YuleShaw/StackTern/blob/main/docs/roadmap.md">演进路线 ↗</a>
+      <a href="https://github.com/YuleShaw/StackTern/issues">反馈问题 ↗</a>
+    </div>
+  </footer>
 </body>
 </html>

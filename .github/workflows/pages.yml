@@ -25,7 +25,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Link downloads to the publishing repository
-        run: sed -i "s|github.com/YuleShaw/StackTern|github.com/$GITHUB_REPOSITORY|g" site/public/index.html
+        run: sed -i "s|github.com/YuleShaw/StackTern|github.com/$GITHUB_REPOSITORY|g" site/public/index.html site/public/en/index.html
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: site/public

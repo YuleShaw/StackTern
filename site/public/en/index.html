@@ -1,60 +1,155 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#fafafe" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#171720" media="(prefers-color-scheme: dark)">
+  <title>StackTern · Light in your menu bar. Full view of every stack.</title>
+  <meta name="description" content="Light in your menu bar. Full view of every stack. StackTern is an open-source native macOS menu bar workbench for Cloudflare, GitHub, Neon, Upstash Redis, and custom APIs.">
+  <meta property="og:type" content="website">
   <meta property="og:site_name" content="StackTern">
+  <meta property="og:title" content="StackTern · Light in your menu bar. Full view of every stack.">
+  <meta property="og:description" content="A native macOS menu bar workbench that groups Cloudflare, GitHub, Neon, Upstash, and custom APIs by project — track builds, merge PRs, and manage DNS across accounts.">
+  <meta property="og:url" content="https://yuleshaw.github.io/StackTern/en/">
+  <meta property="og:image" content="https://yuleshaw.github.io/StackTern/en/workspace.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="alternate" hreflang="zh-Hans" href="https://yuleshaw.github.io/StackTern/">
   <link rel="alternate" hreflang="en" href="https://yuleshaw.github.io/StackTern/en/">
-  <meta name="description" content="StackTern is an open-source macOS menu bar app for Cloudflare, GitHub, Neon, Upstash Redis and custom APIs.">
-  <title>StackTern · Cloud projects in your Mac menu bar</title>
   <link rel="icon" type="image/png" href="../icon.png?v=stacktern">
   <link rel="apple-touch-icon" href="../icon.png?v=stacktern">
   <link rel="stylesheet" href="../style.css">
 </head>
 <body>
   <header class="wrap masthead">
-    <a class="brand" href="./" aria-label="StackTern home"><img src="../icon.png?v=stacktern" alt="" width="32" height="32">StackTern</a>
-    <nav aria-label="Main navigation"><a lang="zh-Hans" hreflang="zh-Hans" href="../">简体中文</a><a href="#install">Install</a><a href="https://github.com/YuleShaw/StackTern">GitHub ↗</a></nav>
+    <a class="brand" href="./"><img src="../icon.png?v=stacktern" alt="" width="32" height="32">StackTern</a>
+    <nav aria-label="Primary">
+      <a lang="zh-Hans" hreflang="zh-Hans" href="../">简体中文</a>
+      <a href="#services">Services</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/YuleShaw/StackTern">GitHub ↗</a>
+    </nav>
   </header>
+
   <main>
-    <section class="wrap hero" aria-labelledby="hero-title">
+    <section class="wrap hero">
       <div class="intro">
-        <h1 id="hero-title">One tab for each <span>cloud project</span></h1>
-        <p>Follow Worker builds and GitHub Actions from your Mac menu bar. Keep a project’s repositories, R2 buckets, domains and databases together, even across accounts.</p>
+        <h1>Light in your menu bar.<br>Full view of <span>every stack</span>.</h1>
+        <p>A native macOS menu bar workbench that groups your repositories, Workers builds, R2 buckets, domains, and databases by project—so you can track CI, merge PRs, and edit DNS across accounts without tab-hopping.</p>
         <div class="actions">
           <a class="primary" href="https://github.com/YuleShaw/StackTern/releases/latest/download/StackTern-macOS-arm64.zip"><span aria-hidden="true">↓</span> Download StackTern</a>
           <a class="secondary" href="https://github.com/YuleShaw/StackTern/releases/latest">Release notes ↗</a>
         </div>
-        <div class="requirement">Apple Silicon <i></i> macOS 14 or later <i></i> ZIP</div>
+        <p class="requirement">Apple Silicon <span aria-hidden="true">·</span> macOS 14 or later <span aria-hidden="true">·</span> Pure Swift, zero dependencies</p>
+        <ul class="stack-tags" role="list" aria-label="Supported services">
+          <li>Cloudflare</li>
+          <li>GitHub</li>
+          <li>Neon</li>
+          <li>Upstash Redis</li>
+          <li>Custom JSON API</li>
+        </ul>
       </div>
       <figure class="preview">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="./workspace-dark.png">
-          <img src="./workspace.png" alt="A project tab with a GitHub workflow, Cloudflare Workers, R2, Neon and Redis resources" width="1200" height="804">
+          <img src="./workspace.png" alt="StackTern project tab displaying a GitHub repository and latest Actions run alongside Cloudflare Workers, R2, Neon Postgres, Upstash Redis, and Worker custom domains" width="1200" height="804" fetchpriority="high">
         </picture>
-        <figcaption>Project tab · Sample data</figcaption>
+        <figcaption>Project tab · Cross-account sample data</figcaption>
       </figure>
     </section>
-    <section class="wrap capabilities" aria-label="Features">
-      <article><span class="feature-icon" aria-hidden="true">↔</span><h2>Connect accounts</h2><p>Connect Cloudflare, GitHub, Neon, Upstash Redis or a custom API. Switch accounts and renew access in one place. Keys you enter are stored in the macOS Keychain.</p></article>
-      <article><span class="feature-icon" aria-hidden="true">⌁</span><h2>Follow builds and PRs</h2><p>See the branch, commit and result of a Worker build. Turn on desktop alerts and click a build or pull request notification to view its activity.</p></article>
-      <article><span class="feature-icon" aria-hidden="true">▦</span><h2>Group by project</h2><p>Choose what appears on Home or create a project tab. Each resource stays linked to its original account when you switch to another.</p></article>
+
+    <section class="wrap capabilities" aria-labelledby="capabilities-title">
+      <h2 id="capabilities-title" class="visually-hidden">Key capabilities</h2>
+      <article>
+        <span class="feature-icon" aria-hidden="true">▦</span>
+        <h3>Group by project, across accounts</h3>
+        <p>Customize Home or create a dedicated tab for each project. Pin resources from multiple providers and accounts—switching your active account never breaks existing project tabs.</p>
+      </article>
+      <article>
+        <span class="feature-icon" aria-hidden="true">⇄</span>
+        <h3>Act on PRs and domains</h3>
+        <p>Expand GitHub Actions runs, review CI checks, and open or merge pull requests natively. Cloudflare DNS records and Worker custom domains use a preview, confirm, and read-back verification flow.</p>
+      </article>
+      <article>
+        <span class="feature-icon" aria-hidden="true">⌁</span>
+        <h3>Menu bar status &amp; quiet alerts</h3>
+        <p>See active builds, failure counts, and read issues right in the menu bar, with keyboard search and filters. Opt into macOS notifications for new builds and open PRs, and jump straight to them.</p>
+      </article>
+      <article>
+        <span class="feature-icon" aria-hidden="true">⛨</span>
+        <h3>Native, direct, local Keychain</h3>
+        <p>Written in pure Swift with zero third-party packages, no relay servers, and no telemetry. Connect via least-privilege browser OAuth with every token and key stored strictly in your local macOS Keychain.</p>
+      </article>
     </section>
+
+    <section class="wrap services" id="services" aria-labelledby="services-title">
+      <div class="section-head">
+        <h2 id="services-title">Five providers, one workbench</h2>
+        <p>Connect personal or team accounts with clear read and write boundaries.</p>
+      </div>
+      <ul class="service-list" role="list">
+        <li>
+          <div class="service-head"><h3>Cloudflare</h3><span class="badge badge-rw">Read &amp; write</span></div>
+          <p class="service-auth">Browser sign-in (Read-only / Manage domains) or API token</p>
+          <p>Batch-track Workers builds and active deployment splits, browse R2 buckets across 5 jurisdictions, create zones, and manage DNS records and Worker custom domains.</p>
+        </li>
+        <li>
+          <div class="service-head"><h3>GitHub</h3><span class="badge badge-rw">Read &amp; write</span></div>
+          <p class="service-auth">gh CLI web sign-in or fine-grained personal access token</p>
+          <p>Browse repositories and latest Actions runs, create pull requests, verify Checks and Commit Statuses, and safely merge with head SHA protection.</p>
+        </li>
+        <li>
+          <div class="service-head"><h3>Neon</h3><span class="badge">Read-only</span></div>
+          <p class="service-auth">Browser sign-in or API key</p>
+          <p>Automatically discover personal and organization accounts, browse Postgres projects, versions, and regions, and jump to the console.</p>
+        </li>
+        <li>
+          <div class="service-head"><h3>Upstash Redis</h3><span class="badge">Read-only</span></div>
+          <p class="service-auth">Browser sign-in or email + Developer API key</p>
+          <p>Monitor Redis database status, type, and regions; only display metadata is decoded and database credentials are ignored.</p>
+        </li>
+        <li>
+          <div class="service-head"><h3>Custom API</h3><span class="badge">Read-only</span></div>
+          <p class="service-auth">Public or custom auth header (HTTPS)</p>
+          <p>Connect any HTTPS JSON endpoint and map list, name, and detail fields via dot paths to fold self-hosted services into your project tabs.</p>
+        </li>
+      </ul>
+    </section>
+
     <section class="guide" id="install" aria-labelledby="guide-title">
       <div class="wrap guidance">
-        <div class="guide-title"><h2 id="guide-title">Install on your Mac</h2><a href="https://github.com/YuleShaw/StackTern/blob/main/README.en.md">Source and build instructions ↗</a></div>
+        <div class="guide-title">
+          <h2 id="guide-title">Install on your Mac</h2>
+          <p class="guide-note">Releases are built from public source via GitHub Actions with SHA-256 checksums, or you can compile locally with zero external packages.</p>
+          <a href="https://github.com/YuleShaw/StackTern/blob/main/README.en.md">Source and build instructions ↗</a>
+        </div>
         <ol>
-          <li><h3>Verify the download</h3><p>Save the ZIP and the <a href="https://github.com/YuleShaw/StackTern/releases/latest/download/SHA256SUMS.txt">checksum file</a> in the same folder. From that folder, run</p><code>shasum -a 256 -c SHA256SUMS.txt</code></li>
-          <li><h3>Move StackTern to Applications</h3><p>After verification returns OK, unzip the app. The release uses an ad hoc signature and has not been notarized by Apple. If macOS blocks it, verify its source and use Open Anyway in System Settings → Privacy &amp; Security.</p></li>
-          <li><h3>Connect a service</h3><p>Open the management window from the menu bar and select the connections page. Add an account, then choose resources for Home or create a project tab.</p></li>
+          <li>
+            <h3>Verify the download</h3>
+            <p>Save the ZIP and the <a href="https://github.com/YuleShaw/StackTern/releases/latest/download/SHA256SUMS.txt">checksum file</a> in the same folder, then run:</p>
+            <code>shasum -a 256 -c SHA256SUMS.txt</code>
+          </li>
+          <li>
+            <h3>Move StackTern to Applications</h3>
+            <p>After verification returns OK, unzip and drag StackTern into Applications. Releases use an ad hoc signature and are not notarized by Apple. If macOS blocks launch, confirm the source and choose Open Anyway in System Settings → Privacy &amp; Security.</p>
+          </li>
+          <li>
+            <h3>Connect services &amp; group a project</h3>
+            <p>Open the management window from the menu bar and go to Connections to add accounts. Pin resources to Home or click New page to build a tab for each project.</p>
+          </li>
         </ol>
       </div>
     </section>
   </main>
-  <footer class="wrap"><span>StackTern</span><small>Independent open-source project · MIT license</small><a href="https://github.com/YuleShaw/StackTern/issues">Report an issue ↗</a></footer>
+
+  <footer class="wrap">
+    <span class="footer-brand">StackTern</span>
+    <small>Independent open-source project · MIT license</small>
+    <div class="footer-links">
+      <a href="https://github.com/YuleShaw/StackTern/blob/main/docs/roadmap.md">Roadmap (ZH) ↗</a>
+      <a href="https://github.com/YuleShaw/StackTern/issues">Report an issue ↗</a>
+    </div>
+  </footer>
 </body>
 </html>
