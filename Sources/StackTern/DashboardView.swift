@@ -26,7 +26,10 @@ struct DashboardView: View {
             let ids: [String]
             switch source {
             case .cloudflare(let id): ids = desk.workerModel(for: id).workers.prefix(5).map(\.id)
-            case .service(let id): ids = Array((services.snapshots[id]?.resources ?? []).prefix(5).map(\.id))
+            case .service(let id):
+                let rows = services.snapshots[id]?.resources ?? []
+                if let router = services.routerSnapshot(for: id) { ids = RouterResourceSection.overviewIDs(rows, router: router) }
+                else { ids = Array(rows.prefix(5).map(\.id)) }
             case .inventory: ids = []
             }
             return [DashboardPin(source: source, resourceID: nil)] + ids.map { DashboardPin(source: source, resourceID: $0) }
@@ -406,13 +409,15 @@ private struct ServiceDashboardCard: View {
         case .neon: return .teal
         case .upstash: return .green
         case .github: return .primary
+        case .router: return .teal
         case .custom: return .indigo
         }
     }
 
     var body: some View {
         let snapshot = services.snapshots[profile.id]
-        let resources = snapshot?.resources ?? []
+        let router = services.routerSnapshot(for: profile.id)
+        let resources = router?.resources ?? snapshot?.resources ?? []
         CollapsibleCard(key: "service." + profile.kind.rawValue + "." + profile.id, compact: compact) { collapsed in
             CardHeader(provider: profile.kind.title, account: profile.name, symbol: profile.kind.symbol, tint: tint,
                        compact: compact, collapsed: collapsed,
@@ -428,18 +433,23 @@ private struct ServiceDashboardCard: View {
             }
         } content: {
             if let error = snapshot?.error { warningText(error, lastRead: snapshot?.updated) }
+            else if let issues = router?.issues, !issues.isEmpty { warningText(issues.map(L10n.message).joined(separator: " · ")) }
             else if snapshot?.updated == nil { Text(L10n.text("正在读取资源…")).snapshotDetail() }
             if snapshot?.updated != nil {
                 if pins == nil || pins?.contains(where: { $0.resourceID == nil }) == true {
-                    let count = profile.kind == .custom ? L10n.text("\(resources.count) 项资源") : L10n.text("\(resources.count) 个\(profile.kind.resourceTitle)")
+                    let count = [.custom, .router].contains(profile.kind) ? L10n.text("\(resources.count) 项资源") : L10n.text("\(resources.count) 个\(profile.kind.resourceTitle)")
                     Text(count).font(.caption.monospacedDigit())
                 }
-                let ids = pins?.compactMap(\.resourceID) ?? Array(resources.prefix(compact ? 3 : 5).map(\.id))
+                let ids = pins?.compactMap(\.resourceID) ?? (profile.kind == .router
+                    ? RouterResourceSection.overviewIDs(resources, router: router)
+                    : Array(resources.prefix(compact ? 3 : 5).map(\.id)))
                 ForEach(ids, id: \.self) { id in
                     if let resource = resources.first(where: { $0.id == id }) {
                         Divider()
                         if profile.kind == .github {
                             GitHubRepositoryRow(services: services, connectionID: profile.id, repository: resource) { openPulls($0, resource) }
+                        } else if profile.kind == .router {
+                            RouterResourceRow(services: services, profile: profile, row: resource)
                         } else {
                             HStack(spacing: 5) {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -453,6 +463,8 @@ private struct ServiceDashboardCard: View {
                                 }
                             }
                         }
+                    } else if profile.kind == .router && (snapshot?.error != nil || router?.issues.isEmpty == false) {
+                        Text(L10n.text("未能读取 \(id)")).snapshotDetail()
                     } else { Text(L10n.text("\(id) · 资源已不可见")).snapshotDetail() }
                 }
             }

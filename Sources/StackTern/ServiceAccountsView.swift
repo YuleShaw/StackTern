@@ -7,6 +7,7 @@ private struct ServiceEditor: Identifiable {
     var profile: ServiceProfile?
     var config = ServiceConfig()
     var hasKey = false
+    var hasControllerSecret = false
     var githubLogin: String?
     var recoveryMessage: String?
 }
@@ -50,7 +51,13 @@ struct ServiceAccountsView: View {
                 }
             }.padding(20).frame(maxWidth: 720, alignment: .leading)
         }
-        .sheet(item: $editor) { draft in ServiceConnectionForm(services: services, editor: draft) }
+        .sheet(item: $editor) { draft in
+            if draft.kind == .router {
+                RouterConnectionForm(services: services, profile: draft.profile, configuration: draft.config.router,
+                                     hasPassword: draft.hasKey, hasSecret: draft.hasControllerSecret,
+                                     recoveryMessage: draft.recoveryMessage)
+            } else { ServiceConnectionForm(services: services, editor: draft) }
+        }
         .sheet(item: $inspecting) { profile in ServiceInventory(services: services, profile: profile) }
         .alert(L10n.text("移除本机连接？"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                presenting: removing) { profile in
@@ -66,6 +73,7 @@ struct ServiceAccountsView: View {
         case .github: return L10n.text("通过 GitHub CLI 网页授权或个人访问令牌，查看仓库和 Actions 运行。")
         case .neon: return L10n.text("通过浏览器授权或 API Key 连接，查看 Postgres 项目、版本和区域。")
         case .upstash: return L10n.text("通过浏览器授权或 Developer API Key 连接，查看 Redis 数据库和区域。")
+        case .router: return L10n.text("连接 ImmortalWrt 路由器或 Clash 控制器，查看设备状态并切换节点。")
         case .custom: return L10n.text("从 HTTPS JSON 接口选取名称和摘要字段。")
         }
     }
@@ -75,7 +83,16 @@ struct ServiceAccountsView: View {
             Button { inspecting = profile } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(profile.name).font(.headline).lineLimit(1).truncationMode(.middle)
-                    Text(profile.browserAuthorized == true ? L10n.text("浏览器授权 · 查看") + profile.kind.resourceTitle : L10n.text("查看\(profile.kind.resourceTitle)")).font(.caption).foregroundStyle(.secondary)
+                    if profile.kind == .router && profile.routerVerificationPending == true {
+                        Text(L10n.text("已离线保存 · 待验证")).font(.caption).foregroundStyle(.secondary)
+                    } else if profile.kind == .router, services.snapshots[profile.id]?.error != nil {
+                        Text(L10n.text("刷新失败")).font(.caption).foregroundStyle(.secondary)
+                    } else if profile.kind == .router, let state = services.routerSnapshot(for: profile.id), !state.issues.isEmpty {
+                        Text(L10n.text("部分资源暂不可用")).font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text(profile.browserAuthorized == true ? L10n.text("浏览器授权 · 查看") + profile.kind.resourceTitle : L10n.text("查看\(profile.kind.resourceTitle)"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(.plain).help(L10n.text("查看 \(profile.name) 的\(profile.kind.resourceTitle)"))
@@ -88,7 +105,7 @@ struct ServiceAccountsView: View {
                 Button(profile.kind.browserProvider != nil || profile.kind == .github ? L10n.text("编辑连接或重新授权…") : L10n.text("编辑连接或更新密钥…")) {
                     do {
                         let info = try services.editingConfig(profile)
-                        editor = ServiceEditor(kind: profile.kind, profile: profile, config: info.config, hasKey: info.hasKey, githubLogin: info.githubLogin)
+                        editor = ServiceEditor(kind: profile.kind, profile: profile, config: info.config, hasKey: info.hasKey, hasControllerSecret: info.hasControllerSecret, githubLogin: info.githubLogin)
                         problem = nil
                     } catch {
                         editor = ServiceEditor(kind: profile.kind, profile: profile,
@@ -162,6 +179,7 @@ private struct ServiceConnectionForm: View {
                         }.pickerStyle(.segmented)
                     }
                     switch kind {
+                    case .router: EmptyView()
                     case .github:
                         if useBrowser {
                             githubBrowserOptions
@@ -401,6 +419,10 @@ private struct ServiceInventory: View {
             }.padding(15)
             Divider()
             if let error = snapshot.error { Text(L10n.message(error)).foregroundStyle(.red).textSelection(.enabled).padding(12) }
+            if profile.kind == .router, let state = services.routerSnapshot(for: profile.id), !state.issues.isEmpty {
+                Text(state.issues.map(L10n.message).joined(separator: "\n")).font(.caption).foregroundStyle(.secondary)
+                    .textSelection(.enabled).padding(.horizontal, 12)
+            }
             if !snapshot.resources.isEmpty {
                 List(snapshot.resources) { row in
                     if profile.kind == .github {
@@ -409,6 +431,8 @@ private struct ServiceInventory: View {
                                                        revision: services.githubAccessRevision(for: profile.id))
                         }
                             .padding(.vertical, 3)
+                    } else if profile.kind == .router {
+                        RouterResourceRow(services: services, profile: profile, row: row).padding(.vertical, 3)
                     } else {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {

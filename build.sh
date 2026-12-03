@@ -45,6 +45,10 @@ install -m 755 "$bin/StackTern" "$destination/Contents/MacOS/StackTern"
 strip -S "$destination/Contents/MacOS/StackTern"
 ditto "$bin/StackTern_CloudCore.bundle" "$destination/Contents/Resources/StackTern_CloudCore.bundle"
 install -m 644 "$project/Resources/Info.plist" "$destination/Contents/Info.plist"
+for language in en zh-Hans; do
+    mkdir -p "$destination/Contents/Resources/$language.lproj"
+    install -m 644 "$project/Resources/$language.lproj/InfoPlist.strings" "$destination/Contents/Resources/$language.lproj/InfoPlist.strings"
+done
 install -m 644 "$project/Resources/StackTern.icns" "$destination/Contents/Resources/StackTern.icns"
 install -m 644 "$project/Resources/TernTemplate.png" "$destination/Contents/Resources/TernTemplate.png"
 codesign --force --sign - "$destination"

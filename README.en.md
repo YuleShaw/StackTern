@@ -30,11 +30,14 @@ StackTern is a native Swift macOS menu bar app and cloud workbench. Group a proj
 | **GitHub** | `gh` CLI web sign-in or fine-grained personal access token | Read & write: repositories and latest Actions runs, create pull requests, review CI checks & mergeability, and merge. |
 | **Neon** | Browser sign-in or API key | Read-only: automatic personal/organization discovery, Postgres projects, versions, regions, and console links. |
 | **Upstash Redis** | Browser sign-in or email + Developer API key | Read-only: Redis database status and regions (only display metadata is decoded; database credentials are ignored). |
+| **ImmortalWrt / OpenWrt** | Router username and password, with an optional Clash / Mihomo controller and secret | Pin device, network interface and service status to a project tab. Switch the active node of a manual selector group. |
 | **Custom API** | Public or custom auth header (HTTPS) | Read-only: connect any HTTPS JSON endpoint and map list, name, and detail fields via dot paths. |
+
+Add the router’s management address in Connections. Enter its Clash controller address separately. You can save the connection offline and pin its overview to a tab. Refresh when the gateway is reachable to pick individual interfaces, services and selector groups. Plugin status depends on what the firmware exposes through ubus. To connect through a proxy, enter an existing HTTP(S) CONNECT or SOCKS5 endpoint that your Mac can reach and that can reach the gateway.
 
 ## Install
 
-Requires **Apple Silicon** and **macOS 14 or later**. Releases are built from public source via GitHub Actions with `SHA256SUMS.txt`:
+Requires **Apple Silicon** and **macOS 14 or later**. Releases are built from the public source and include `SHA256SUMS.txt`:
 
 1. Download `StackTern-macOS-arm64.zip` and `SHA256SUMS.txt` from [Releases](https://github.com/YuleShaw/StackTern/releases/latest), then verify with `shasum -a 256 -c SHA256SUMS.txt`.
 2. Unzip and drag `StackTern.app` into **Applications**. Releases use an ad hoc signature (not notarized by Apple); see the [Installation guide](https://yuleshaw.github.io/StackTern/en/#install) for first-launch steps.

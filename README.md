@@ -30,11 +30,14 @@ StackTern 是一款纯原生 Swift 编写的 macOS 菜单栏与云资源工作�
 | **GitHub** | `gh` CLI 网页登录或细粒度个人访问令牌 | 读写：查看仓库推送与最近 Actions 运行，创建 PR，核对 Checks / Commit Statuses 后执行合并。 |
 | **Neon** | 浏览器授权或 API Key | 只读：自动发现个人与组织账号，查看 Postgres 项目、版本和区域并直达控制台。 |
 | **Upstash Redis** | 浏览器授权或邮箱 + Developer API Key | 只读：查看 Redis 数据库状态与区域（仅解码展示元数据，不读取连接密码）。 |
+| **ImmortalWrt / OpenWrt** | 路由器账号和密码，可另配 Clash / Mihomo 控制器及密钥 | 查看设备、网络接口与插件运行状态；在项目标签页切换手动策略组的节点。 |
 | **自定义 API** | 公开访问或自定义认证请求头（HTTPS） | 只读：连接任意 HTTPS JSON 接口，按点路径映射列表、资源名称与摘要字段。 |
+
+在「服务连接」添加路由器时，填写实际的管理地址；Clash 控制器地址与路由器管理地址分开填写。暂时不在路由器所在网络时可先保存连接，在页面编辑器勾选该路由器的概览。网关可达后刷新，即可选择具体接口、插件和策略组。插件状态取决于固件通过 ubus 提供的信息。需要经过代理时，填写能从本机访问且能到达网关的现有 HTTP(S) CONNECT 或 SOCKS5 入口。
 
 ## 安装
 
-支持 **Apple Silicon**、**macOS 14 或更高版本**。发行包由 GitHub Actions 从公开源码构建并附带 `SHA256SUMS.txt` 校验文件：
+支持 **Apple Silicon**、**macOS 14 或更高版本**。发行包从公开源码构建，附带 `SHA256SUMS.txt` 校验文件：
 
 1. 从 [Releases](https://github.com/YuleShaw/StackTern/releases/latest) 下载 `StackTern-macOS-arm64.zip` 与 `SHA256SUMS.txt`，执行 `shasum -a 256 -c SHA256SUMS.txt` 校验。
 2. 解压并将 `StackTern.app` 拖入「应用程序」。当前发行包采用本地签名（未经过 Apple 公证），首次打开步骤见[安装指南](https://yuleshaw.github.io/StackTern/#install)。

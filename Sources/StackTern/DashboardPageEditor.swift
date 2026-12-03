@@ -202,17 +202,34 @@ struct DashboardPageEditor: View {
                 }
         case .service(let id):
             let snapshot = services.snapshots[id]
-            options(source, (snapshot?.resources ?? []).map { Choice(id: $0.id, name: $0.name) }, snapshot?.loading ?? true, snapshot?.error)
-                .task(id: id) { if services.snapshots[id]?.updated == nil { await services.refresh(id) } }
+            let isRouter = services.profiles.first { $0.id == id }?.kind == .router
+            let router = services.routerSnapshot(for: id)
+            let rows = (router?.resources ?? snapshot?.resources ?? []).map {
+                Choice(id: $0.id, name: $0.name, section: isRouter ? RouterResourceSection.category(of: $0.id) : nil)
+            }
+            let issue = snapshot?.error ?? router.flatMap { $0.issues.isEmpty ? nil : $0.issues.map(L10n.message).joined(separator: " · ") }
+            VStack(alignment: .leading, spacing: 8) {
+                if isRouter, issue != nil {
+                    Button(L10n.text("重试读取")) { Task { await services.refresh(id) } }
+                        .controlSize(.small).disabled(snapshot?.loading == true)
+                }
+                options(source, rows, snapshot?.loading ?? true, issue,
+                        lastRead: snapshot?.error == nil ? nil : snapshot?.updated)
+            }
+            .task(id: id) { if services.snapshots[id]?.updated == nil { await services.refresh(id) } }
         }
     }
 
-    private func options(_ source: DashboardSource, _ rows: [Choice], _ loading: Bool, _ issue: String?) -> some View {
+    private func options(_ source: DashboardSource, _ rows: [Choice], _ loading: Bool, _ issue: String?, lastRead: Date? = nil) -> some View {
         let visible = rows.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
         return VStack(alignment: .leading, spacing: 8) {
             pinToggle(L10n.text("资源概览"), pin: DashboardPin(source: source, resourceID: nil))
             Divider()
-            if let issue { Text(L10n.message(issue)).font(.caption).foregroundStyle(.orange).textSelection(.enabled) }
+            if let issue {
+                let detail = L10n.message(issue)
+                let text = lastRead.map { L10n.text("显示上次结果（\($0.appFormatted(date: .omitted, time: .shortened))）· \(detail)") } ?? detail
+                Text(text).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
+            }
             if loading { ProgressView().controlSize(.small) }
             if !visible.isEmpty {
                 Button(L10n.text("全选当前结果（\(visible.count)）")) {
@@ -222,9 +239,24 @@ struct DashboardPageEditor: View {
             } else if !loading && issue == nil {
                 Text(L10n.text("没有匹配的资源")).font(.caption).foregroundStyle(.secondary)
             }
-            ForEach(visible) { row in
-                pinToggle(row.name, pin: DashboardPin(source: source, resourceID: row.id))
+            if visible.contains(where: { $0.section != nil }) {
+                ForEach(RouterResourceSection.allCases, id: \.self) { section in
+                    let matches = visible.filter { $0.section == section }
+                    if !matches.isEmpty {
+                        Text(section.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            .accessibilityAddTraits(.isHeader)
+                        resourceChoices(matches, source: source)
+                    }
+                }
+            } else {
+                resourceChoices(visible, source: source)
             }
+        }
+    }
+
+    private func resourceChoices(_ rows: [Choice], source: DashboardSource) -> some View {
+        ForEach(rows) { row in
+            pinToggle(row.name, pin: DashboardPin(source: source, resourceID: row.id))
         }
     }
 
@@ -242,6 +274,7 @@ struct DashboardPageEditor: View {
 private struct Choice: Identifiable {
     let id: String
     let name: String
+    var section: RouterResourceSection? = nil
 }
 
 private struct WorkerOptions<Content: View>: View {

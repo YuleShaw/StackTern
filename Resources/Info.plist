@@ -7,11 +7,13 @@
     <key>CFBundleName</key><string>StackTern</string>
     <key>CFBundleDisplayName</key><string>StackTern</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>8</string>
-    <key>CFBundleShortVersionString</key><string>0.6.1</string>
+    <key>CFBundleVersion</key><string>9</string>
+    <key>CFBundleShortVersionString</key><string>0.7.0</string>
     <key>CFBundleIconFile</key><string>StackTern.icns</string>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
+    <key>NSLocalNetworkUsageDescription</key><string>StackTern connects to the router and Clash controller you add to read their status and switch nodes.</string>
+    <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>

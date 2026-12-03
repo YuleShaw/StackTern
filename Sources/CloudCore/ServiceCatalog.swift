@@ -2,7 +2,7 @@ import Foundation
 import CoreFoundation
 
 public enum ServiceKind: String, Codable, CaseIterable, Sendable {
-    case neon, upstash, github, custom
+    case neon, upstash, github, custom, router
 }
 
 public struct ServiceConfig: Codable, Equatable, Sendable {
@@ -12,10 +12,12 @@ public struct ServiceConfig: Codable, Equatable, Sendable {
     public var listPath: String
     public var namePath: String
     public var detailPath: String
+    public var router: RouterConfiguration? = nil
     public var keyHeader: String
 
     public init(organizationID: String = "", email: String = "", endpoint: String = "",
-                listPath: String = "", namePath: String = "", detailPath: String = "", keyHeader: String = "Authorization") {
+                listPath: String = "", namePath: String = "", detailPath: String = "", keyHeader: String = "Authorization",
+                router: RouterConfiguration? = nil) {
         self.organizationID = organizationID
         self.email = email
         self.endpoint = endpoint
@@ -23,6 +25,7 @@ public struct ServiceConfig: Codable, Equatable, Sendable {
         self.namePath = namePath
         self.detailPath = detailPath
         self.keyHeader = keyHeader
+        self.router = router
     }
 }
 
@@ -63,6 +66,8 @@ public struct ServiceCatalog: Sendable {
     public func resources(kind: ServiceKind, config: ServiceConfig, apiKey: String) async throws -> [ServiceResource] {
         guard !apiKey.contains(where: { $0.isNewline }) else { throw CFError("API Key 含有换行。") }
         switch kind {
+        case .router:
+            throw CFError("请使用路由器连接配置读取设备。")
         case .neon:
             guard !apiKey.isEmpty else { throw CFError("请输入 Neon API Key。") }
             return try await neonProjects(config.organizationID, apiKey: apiKey)
